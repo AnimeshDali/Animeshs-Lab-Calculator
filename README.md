@@ -25,11 +25,7 @@ a narrow screen.
 
 ## Use it offline on a computer
 
-Download [`index.html`](index.html) and open it. One file, no build step, no server — it runs from a
-double-click. Everything works except the home-screen install, which browsers only offer over `https`.
-
-Or download [`Open-Lab-Calculator.html`](Open-Lab-Calculator.html) and keep it on your desktop: it is a
-one-click shortcut that opens the online version in your browser.
+Download [`Open-Lab-Calculator.html`](Open-Lab-Calculator.html) and click the shortcut, opens in browser. 
 
 ## Tabs
 
