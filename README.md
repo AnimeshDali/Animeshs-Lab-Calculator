@@ -67,10 +67,41 @@ Lab concentrations, linked through molecular weight.
 - **MW** from a chemical formula — hydrates like `MgCl2·6H2O` parse correctly — or from a list of common
   reagents.
 - **Make a solution:** the mass to weigh for a target concentration and final volume.
-- **Dilution:** C₁V₁ = C₂V₂, including stock notation like 10X → 1X.
+- **Dilution:** C₁V₁ = C₂V₂, including stock notation like 10X → 1X. The **Dilute** tab does the same with
+  more room and can solve for any of the four terms.
 - Mass, volume, amount and temperature units as well.
 
 Tap any result row to copy the number.
+
+### Dilute
+
+**C₁V₁ = C₂V₂**, solving for whichever of the four you pick. The two concentrations carry their own units, so
+a **mg/mL stock into a µM final** is one entry, not a conversion you do first — it goes through the molecular
+weight on the same page. X (fold) stocks work too, and only convert to X.
+
+- **Solve for** C₁, V₁, C₂ or V₂. The chosen term shows the answer in place of its box.
+- **mg/mL ↔ molarity**, two-way: type in either side and the other follows. Swap the sides with the ⇄ button.
+- **Molecular weight** from a reagent list, a formula (`MgCl2·6H2O` parses), or typed in. It is the same MW
+  the Convert tab uses — change it in one place and both follow.
+- **Serial dilution:** a fold per step and a tube volume give the concentration in every tube and how much to
+  carry into how much diluent. Tap a row to copy its number.
+
+### Growth
+
+Where your culture will be, and when.
+
+- Give a **start time**, a **start OD₆₀₀** and a **doubling time**, and it draws OD against the clock. **OD
+  0.6 is always marked** with a dashed line, a point and the clock time it is reached — set a different target
+  and that one gets marked instead.
+- A **milestone table** lists the clock time for OD 0.05 through 2.0, with the target row highlighted.
+- **Working backwards:** give two OD readings and their two times and it returns the doubling time, the growth
+  rate in h⁻¹, and how many doublings happened. One button pushes that result into the predictor above. A
+  second time earlier on the clock than the first is read as the next day, so an overnight pair works.
+- The OD axis is **log by default**, where exponential growth is a straight line; switch it to linear if you
+  prefer.
+
+It assumes the culture stays in exponential phase, which real cultures leave above roughly OD 1. Late
+predictions are the earliest the culture could get there, not when it will.
 
 ### Hours
 

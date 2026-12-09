@@ -67,11 +67,13 @@ button,input,select{font:inherit;color:inherit}
 main{flex:1;min-height:0;overflow:auto;position:relative;padding-bottom:env(safe-area-inset-bottom)}
 .view{display:none}
 .view.on{display:block}
-@media(max-width:700px){.top{padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));gap:10px}.top h1{display:none}.tabs{margin:0;flex:1}.tabs a{flex:1;padding:0 4px;min-height:36px;font-size:12.5px}}
+/* Seven sections do not fit a phone at a readable size, so the strip scrolls
+   sideways rather than squeezing every label to four characters. */
+@media(max-width:860px){.top{padding:8px 10px;padding-top:max(8px,env(safe-area-inset-top));gap:10px}.top h1{display:none}.tabs{margin:0;flex:1;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}.tabs::-webkit-scrollbar{display:none}.tabs a{flex:none;padding:0 13px;min-height:36px;font-size:12.5px}}
 </style>
 <header class="top">
   <h1>Animesh&#39;s Lab Calculator<small>Scientific calculator, grapher, concentrations and hours</small></h1>
-  <nav class="tabs" aria-label="Sections"><a href="#calc" aria-current="page">Calc</a><a href="#graph">Graph</a><a href="#convert">Convert</a><a href="#hours">Hours</a><a href="#reference">M→pM</a></nav>
+  <nav class="tabs" aria-label="Sections"><a href="#calc" aria-current="page">Calc</a><a href="#graph">Graph</a><a href="#convert">Convert</a><a href="#dilute">Dilute</a><a href="#growth">Growth</a><a href="#hours">Hours</a><a href="#reference">M→pM</a></nav>
 </header>
 
 <main>
@@ -507,6 +509,139 @@ input[type=time].inp{padding:0 6px;font-variant-numeric:tabular-nums}
   </div>
 </div>
 </section>
+
+<section id="v-dilute" class="view" aria-label="Dilution calculator">
+<style>
+.dl2{max-width:1100px;margin:0 auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.dl2 .col{display:flex;flex-direction:column;gap:18px}
+.eqn{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.term{border:1.5px solid var(--line);border-radius:8px;padding:10px 12px;background:var(--field);transition:border-color .15s,background .15s}
+.term.solve{border-color:var(--acc);background:var(--accw)}
+.term>.tl{font:600 11px "IBM Plex Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;gap:6px}
+.term.solve>.tl{color:var(--acc)}
+.term .tl em{font-style:normal;font-size:10px;letter-spacing:.04em}
+.term .tin{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8.5em);gap:8px}
+.term .ans{height:42px;display:flex;align-items:center;font:600 17px "IBM Plex Mono",monospace;overflow-wrap:anywhere;color:var(--acc)}
+.qc{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:end}
+.qc .swap{height:42px;width:38px;border:1.5px solid var(--line);border-radius:6px;background:transparent;color:var(--mute);cursor:pointer;font-size:15px;align-self:end}
+.qc .swap:hover{border-color:var(--acc);color:var(--acc)}
+@media(max-width:900px){.dl2{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.dl2{padding:14px 12px 32px}.eqn{grid-template-columns:minmax(0,1fr)}.qc{grid-template-columns:minmax(0,1fr);gap:8px}.qc .swap{width:100%;transform:rotate(90deg)}}
+</style>
+<div class="dl2">
+  <div class="col">
+    <div class="card">
+      <h2>C<sub>1</sub>V<sub>1</sub> = C<sub>2</sub>V<sub>2</sub></h2>
+      <div class="seg" id="dl-solve" role="group" aria-label="Solve for"></div>
+      <div class="eqn">
+        <div class="term" id="t-c1"><span class="tl"><span>C<sub>1</sub> stock</span><em>conc.</em></span><div class="tin"><input id="x-c1" class="inp" inputmode="decimal" autocomplete="off"><select id="x-u1" class="inp"></select></div></div>
+        <div class="term" id="t-v1"><span class="tl"><span>V<sub>1</sub> stock</span><em>volume</em></span><div class="tin"><input id="x-v1" class="inp" inputmode="decimal" autocomplete="off"><select id="x-vu1" class="inp"></select></div></div>
+        <div class="term" id="t-c2"><span class="tl"><span>C<sub>2</sub> final</span><em>conc.</em></span><div class="tin"><input id="x-c2" class="inp" inputmode="decimal" autocomplete="off"><select id="x-u2" class="inp"></select></div></div>
+        <div class="term" id="t-v2"><span class="tl"><span>V<sub>2</sub> final</span><em>volume</em></span><div class="tin"><input id="x-v2" class="inp" inputmode="decimal" autocomplete="off"><select id="x-vu2" class="inp"></select></div></div>
+      </div>
+      <div class="out" id="x-out"><small>Pick what to solve for and fill in the other three.</small></div>
+      <p class="sum" id="x-sum"></p>
+      <p class="hint">C<sub>1</sub> and C<sub>2</sub> can use different units. Mixing mass per volume with molar uses the molecular weight below. X (fold) only converts to X.</p>
+    </div>
+    <div class="card">
+      <h2>mg/mL &#8596; molarity</h2>
+      <div class="qc">
+        <div class="fld"><label for="q-a">Value</label><div class="tin" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8.5em);gap:8px"><input id="q-a" class="inp" inputmode="decimal" autocomplete="off"><select id="q-au" class="inp"></select></div></div>
+        <button class="swap" id="q-swap" type="button" title="Swap the two sides" aria-label="Swap the two sides">&#8644;</button>
+        <div class="fld"><label for="q-b">Equals</label><div class="tin" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,8.5em);gap:8px"><input id="q-b" class="inp" inputmode="decimal" autocomplete="off"><select id="q-bu" class="inp"></select></div></div>
+      </div>
+      <p class="sum" id="q-sum"></p>
+      <p class="hint">Type in either box. Both use the molecular weight below.</p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Molecular weight</h2>
+      <div class="g3">
+        <div class="fld"><label for="x-preset">Common reagent</label><select id="x-preset" class="inp"></select></div>
+        <div class="fld"><label for="x-formula">Formula</label><input id="x-formula" class="inp mono" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="e.g. MgCl2&#183;6H2O"></div>
+        <div class="fld"><label for="x-mw">MW (g/mol)</label><input id="x-mw" class="inp mono" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <p class="hint" id="x-mwnote"></p>
+      <p class="hint">This is the same molecular weight the Convert tab uses; changing it here changes it there.</p>
+    </div>
+    <div class="card">
+      <h2>Serial dilution</h2>
+      <div class="g3">
+        <div class="fld"><label for="x-sf">Fold per step</label><input id="x-sf" class="inp" inputmode="decimal" autocomplete="off" value="10"></div>
+        <div class="fld"><label for="x-sn">Steps</label><input id="x-sn" class="inp" inputmode="numeric" autocomplete="off" value="6"></div>
+        <div class="fld"><label for="x-sv">Volume per tube</label><div class="tin" style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,7em);gap:8px"><input id="x-sv" class="inp" inputmode="decimal" autocomplete="off" value="1"><select id="x-svu" class="inp"></select></div></div>
+      </div>
+      <div id="x-ser"></div>
+      <p class="hint">Starts from C<sub>1</sub> above. Each step carries the stated volume of the previous tube into the diluent shown.</p>
+    </div>
+  </div>
+</div>
+</section>
+
+<section id="v-growth" class="view" aria-label="Growth curve">
+<style>
+.gw{max-width:1200px;margin:0 auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);gap:18px;align-items:start}
+.gw .col{display:flex;flex-direction:column;gap:18px}
+.gw .p2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.gw .p2+.p2{margin-top:10px}
+.gwc{position:relative;height:min(62vh,520px);min-height:320px;border:1.5px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden}
+.gwc canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.mil{width:100%;border-collapse:collapse;margin-top:4px;font-size:13px}
+.mil th{text-align:left;font:600 11px "IBM Plex Sans",sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--mute);padding:4px 6px;border-bottom:1.5px solid var(--line)}
+.mil td{padding:6px;border-bottom:1px solid var(--line);font:13px "IBM Plex Mono",monospace}
+.mil td:last-child{text-align:right}
+.mil tr.hi td{background:var(--accw);color:var(--acc);font-weight:600}
+.mil tr.past td{color:var(--mute)}
+@media(max-width:860px){.gw{grid-template-columns:minmax(0,1fr)}.gwc{height:min(52vh,420px)}}
+@media(max-width:560px){.gw{padding:14px 12px 32px}}
+</style>
+<div class="gw">
+  <div class="col">
+    <div class="card">
+      <h2>Predict</h2>
+      <div class="p2">
+        <div class="fld"><label for="w-t0">Start time</label><input id="w-t0" class="inp" type="time" value="05:00"></div>
+        <div class="fld"><label for="w-od0">Start OD<sub>600</sub></label><input id="w-od0" class="inp" inputmode="decimal" autocomplete="off" value="0.05"></div>
+      </div>
+      <div class="p2">
+        <div class="fld"><label for="w-td">Doubling time</label><input id="w-td" class="inp" inputmode="decimal" autocomplete="off" value="90"></div>
+        <div class="fld"><label for="w-tu">Units</label><select id="w-tu" class="inp"><option value="min">minutes</option><option value="h">hours</option></select></div>
+      </div>
+      <div class="p2">
+        <div class="fld"><label for="w-target">Target OD<sub>600</sub></label><input id="w-target" class="inp" inputmode="decimal" autocomplete="off" value="0.6"></div>
+        <div class="fld"><label for="w-scale">OD axis</label><select id="w-scale" class="inp"><option value="log">log</option><option value="lin">linear</option></select></div>
+      </div>
+      <div class="out" id="w-out"><small>Enter a start OD and a doubling time.</small></div>
+      <p class="sum" id="w-sum"></p>
+    </div>
+    <div class="card">
+      <h2>Milestones</h2>
+      <table class="mil"><thead><tr><th>OD<sub>600</sub></th><th style="text-align:right">Clock time</th></tr></thead><tbody id="w-mil"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Find the doubling time</h2>
+      <div class="p2">
+        <div class="fld"><label for="w-ta">Time 1</label><input id="w-ta" class="inp" type="time" value="05:00"></div>
+        <div class="fld"><label for="w-oa">OD<sub>600</sub> 1</label><input id="w-oa" class="inp" inputmode="decimal" autocomplete="off" value="0.05"></div>
+      </div>
+      <div class="p2">
+        <div class="fld"><label for="w-tb">Time 2</label><input id="w-tb" class="inp" type="time" value="08:00"></div>
+        <div class="fld"><label for="w-ob">OD<sub>600</sub> 2</label><input id="w-ob" class="inp" inputmode="decimal" autocomplete="off" value="0.2"></div>
+      </div>
+      <div class="out" id="w-dout"><small>Two readings, two times.</small></div>
+      <p class="sum" id="w-dsum"></p>
+      <button class="btn pri" id="w-use" type="button" style="margin-top:12px" disabled>Use this doubling time above</button>
+      <p class="hint">If time 2 is earlier on the clock than time 1 it is taken as the next day, so an overnight pair works.</p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="gwc"><canvas id="w-cv" aria-label="Predicted OD600 against clock time"></canvas></div>
+    <p class="hint">OD<sub>600</sub> = OD<sub>0</sub> &#215; 2<sup>(t &#8722; t<sub>0</sub>)/t<sub>d</sub></sup>, which assumes the culture stays in exponential phase. Real cultures leave it above roughly OD 1, so treat late predictions as the earliest the culture could get there, not the time it will.</p>
+  </div>
+</div>
+</section>
+
 </main>
 
 <script>
@@ -1444,14 +1579,293 @@ $('#h-clear').addEventListener('click',()=>{HS.days.forEach(r=>{r.h='';r.off=fal
 
 /* ---------------- state, routing, boot ---------------- */
 const KEY='labcalc-v1';
+/* ---------------- dilution ---------------- */
+/* C1V1 = C2V2, solving for whichever term is chosen. The unit tables, the
+   molecular-weight parser and conv() all come from the converter above, so a
+   mass-per-volume stock and a molar target convert through one MW that both
+   tabs share: editing it here writes the converter's field and vice versa. */
+const DLV=[['L',1],['mL',1e-3],['µL',1e-6],['nL',1e-9]];
+const volOpts=DLV.map(([u])=>`<option value="${u}">${u}</option>`).join('');
+const DLF={};DLV.forEach(([u,f])=>DLF[u]=f);
+['#x-vu1','#x-vu2','#x-svu'].forEach(k=>$(k).innerHTML=volOpts);
+['#x-u1','#x-u2'].forEach(k=>$(k).innerHTML=unitOpts(true));
+['#q-au','#q-bu'].forEach(k=>$(k).innerHTML=unitOpts(false));
+$('#x-preset').innerHTML=$('#preset').innerHTML;
+const SOLVE=[['c1','C₁'],['v1','V₁'],['c2','C₂'],['v2','V₂']];
+let dsolve='v1';
+$('#dl-solve').innerHTML=SOLVE.map(([k,l])=>`<button type="button" data-k="${k}" aria-pressed="${k===dsolve}">${l}</button>`).join('');
+$('#dl-solve').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;dsolve=b.dataset.k;
+  $$('#dl-solve button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.k===dsolve)));updDil2();save();});
+
+/* One molecular weight, two sets of inputs. Each side writes the other's
+   fields without firing their listeners, so there is no feedback loop. */
+function mirrorMW(from){
+  const a=from==='x'?'x-':'',b=from==='x'?'':'x-';
+  $('#'+b+'preset').value=$('#'+a+'preset').value;
+  $('#'+b+'formula').value=$('#'+a+'formula').value;
+  $('#'+b+'mw').value=$('#'+a+'mw').value;
+  $('#'+b+'mwnote').textContent=$('#'+a+'mwnote').textContent;
+}
+function mwFromFormula(f,noteEl){
+  if(!f.trim()){noteEl.textContent='Type a formula, pick a reagent, or enter the MW directly.';return null;}
+  try{const c=parseFormula(f);let mw=0;for(const k in c)mw+=AW[k]*c[k];
+    noteEl.textContent=`${subs(f)} = ${flat(mw)} g/mol, from standard atomic weights.`;return mw;}
+  catch(e){noteEl.innerHTML=`<span class="warn">${esc(e.message)}</span>`;return null;}
+}
+$('#x-preset').addEventListener('change',()=>{const i=$('#x-preset').value;if(i!==''){$('#x-formula').value=PRE[+i][1];
+  const mw=mwFromFormula($('#x-formula').value,$('#x-mwnote'));if(mw!==null)$('#x-mw').value=String(Number(mw.toFixed(3)));}
+  mirrorMW('x');updConc();updMake();updDil();updDil2();updQuick('a');save();});
+$('#x-formula').addEventListener('input',()=>{$('#x-preset').value='';
+  const mw=mwFromFormula($('#x-formula').value,$('#x-mwnote'));if(mw!==null)$('#x-mw').value=String(Number(mw.toFixed(3)));
+  mirrorMW('x');updConc();updMake();updDil();updDil2();updQuick('a');save();});
+$('#x-mw').addEventListener('input',()=>{$('#x-preset').value='';
+  $('#x-mwnote').textContent=num($('#x-mw').value)>0?'Using the MW you entered.':'Enter a molecular weight in g/mol.';
+  mirrorMW('x');updConc();updMake();updDil();updDil2();updQuick('a');save();});
+['#preset','#formula','#mw'].forEach(k=>$(k).addEventListener('input',()=>{mirrorMW('c');updDil2();updQuick('a');}));
+$('#preset').addEventListener('change',()=>{mirrorMW('c');updDil2();updQuick('a');});
+
+function updDil2(){
+  const mw=num($('#x-mw').value);
+  const u1=$('#x-u1').value,u2=$('#x-u2').value,vu1=$('#x-vu1').value,vu2=$('#x-vu2').value;
+  const c1=num($('#x-c1').value),c2=num($('#x-c2').value);
+  const v1=num($('#x-v1').value)*DLF[vu1],v2=num($('#x-v2').value)*DLF[vu2];
+  SOLVE.forEach(([k])=>$('#t-'+k).classList.toggle('solve',k===dsolve));
+  // The solved term shows its answer in place of its input.
+  SOLVE.forEach(([k])=>{const inp=$('#x-'+k),cell=$('#t-'+k).querySelector('.tin');
+    let ans=cell.querySelector('.ans');
+    if(k===dsolve){inp.style.display='none';if(!ans){ans=document.createElement('div');ans.className='ans';cell.insertBefore(ans,cell.firstChild);}}
+    else{inp.style.display='';if(ans)ans.remove();}});
+  const out=$('#x-out'),sum=$('#x-sum'),put=(txt,sub)=>{const a=$('#t-'+dsolve).querySelector('.ans');if(a)a.textContent=txt;out.innerHTML=sub;};
+  // C2 expressed in C1's unit: everything below is then one multiplication.
+  const r=(a,b)=>conv(1,a,b,mw);
+  const bad=m=>{const a=$('#t-'+dsolve).querySelector('.ans');if(a)a.textContent='—';out.innerHTML=`<small class="warn">${m}</small>`;sum.textContent='';};
+  const mixed=(UN[u1].g!==UN[u2].g);
+  if(mixed&&(UN[u1].g==='fold'||UN[u2].g==='fold'))return bad('X (fold) only converts to X.');
+  if(mixed&&!(mw>0))return bad('Mixing mass and molar units needs a molecular weight.');
+  const k=r(u2,u1); // multiply a C2 value by k to read it in C1's unit
+  if(dsolve==='v1'){
+    if(!isFinite(c1)||!isFinite(c2)||!isFinite(v2))return bad('Fill in C₁, C₂ and V₂.');
+    if(c1<=0)return bad('C₁ must be above zero.');
+    const c2in1=c2*k;if(c2in1>c1)return bad('C₂ is higher than C₁; you cannot dilute up to it.');
+    const V1=c2in1*v2/c1;
+    put(`${flat(V1/DLF[vu1])} ${vu1}`,`Add ${bestVol(V1)} stock<small>plus ${bestVol(v2-V1)} diluent, ${bestVol(v2)} total (${flat(c1/c2in1)}-fold)</small>`);
+    sum.textContent=`V₁ = C₂V₂ ÷ C₁ = (${flat(c2in1)} ${ulab(u1)} × ${bestVol(v2)}) ÷ ${flat(c1)} ${ulab(u1)} = ${bestVol(V1)}`;
+  }else if(dsolve==='v2'){
+    if(!isFinite(c1)||!isFinite(c2)||!isFinite(v1))return bad('Fill in C₁, C₂ and V₁.');
+    const c2in1=c2*k;if(!(c2in1>0))return bad('C₂ must be above zero.');
+    const V2=c1*v1/c2in1;
+    put(`${flat(V2/DLF[vu2])} ${vu2}`,`Make up to ${bestVol(V2)}<small>from ${bestVol(v1)} stock, adding ${bestVol(V2-v1)} diluent</small>`);
+    sum.textContent=`V₂ = C₁V₁ ÷ C₂ = (${flat(c1)} ${ulab(u1)} × ${bestVol(v1)}) ÷ ${flat(c2in1)} ${ulab(u1)} = ${bestVol(V2)}`;
+  }else if(dsolve==='c1'){
+    if(!isFinite(c2)||!isFinite(v1)||!isFinite(v2))return bad('Fill in C₂, V₁ and V₂.');
+    if(!(v1>0))return bad('V₁ must be above zero.');
+    const C1=c2*k*v2/v1;
+    put(`${flat(C1)} ${ulab(u1)}`,`Stock must be ${flat(C1)} ${ulab(u1)}<small>${flat(v2/v1)}-fold more concentrated than the final</small>`);
+    sum.textContent=`C₁ = C₂V₂ ÷ V₁ = (${flat(c2*k)} ${ulab(u1)} × ${bestVol(v2)}) ÷ ${bestVol(v1)} = ${flat(C1)} ${ulab(u1)}`;
+  }else{
+    if(!isFinite(c1)||!isFinite(v1)||!isFinite(v2))return bad('Fill in C₁, V₁ and V₂.');
+    if(!(v2>0))return bad('V₂ must be above zero.');
+    const C2in1=c1*v1/v2,C2=isFinite(k)&&k!==0?C2in1/k:NaN;
+    if(!isFinite(C2))return bad('Mixing mass and molar units needs a molecular weight.');
+    put(`${flat(C2)} ${ulab(u2)}`,`Final is ${flat(C2)} ${ulab(u2)}<small>${flat(v2/v1)}-fold dilution of the stock</small>`);
+    sum.textContent=`C₂ = C₁V₁ ÷ V₂ = (${flat(c1)} ${ulab(u1)} × ${bestVol(v1)}) ÷ ${bestVol(v2)} = ${flat(C2in1)} ${ulab(u1)}`;
+  }
+  updSerial();
+}
+function updSerial(){
+  const mw=num($('#x-mw').value),u1=$('#x-u1').value,c1=num($('#x-c1').value);
+  const f=num($('#x-sf').value),n=Math.max(1,Math.min(12,Math.round(num($('#x-sn').value))||0));
+  const vol=num($('#x-sv').value)*DLF[$('#x-svu').value],box=$('#x-ser');
+  if(!isFinite(c1)||!(f>1)||!isFinite(vol)||!(vol>0)){box.innerHTML='<p class="miss">Needs C₁ above, a fold above 1, and a tube volume.</p>';return;}
+  const carry=vol/f;
+  let rows='';
+  for(let i=1;i<=n;i++){const c=c1/Math.pow(f,i);
+    rows+=`<button type="button" class="row" data-copy="${c}"><span class="u">${i}</span><span class="v">${flat(c)} ${esc(ulab(u1))}</span><span class="p">${UN[u1].g!=='fold'&&mw>0?flat(conv(c,u1,UN[u1].g==='mol'?'mv:mg/mL':'mol:µM',mw))+(UN[u1].g==='mol'?' mg/mL':' µM'):''}</span></button>`;}
+  box.innerHTML=rows+`<p class="hint">${bestVol(carry)} into ${bestVol(vol-carry)} diluent per tube, ${bestVol(vol)} each.</p>`;
+}
+$('#v-dilute').addEventListener('click',e=>{const b=e.target.closest('.row');if(!b||!b.dataset.copy)return;const v=Number(b.dataset.copy),t=NF.format(v).replace(/,/g,'');
+  const done=()=>toast('Copied '+t);try{navigator.clipboard.writeText(t).then(done,()=>toast(t));}catch(_){toast(t);}});
+
+/* Two-way quick converter. Writing the opposite box directly would make each
+   keystroke echo back, so only the box that was not typed in is rewritten. */
+function updQuick(src){
+  const mw=num($('#x-mw').value),ua=$('#q-au').value,ub=$('#q-bu').value,sum=$('#q-sum');
+  const from=src==='a'?ua:ub,to=src==='a'?ub:ua,inEl=src==='a'?'#q-a':'#q-b',outEl=src==='a'?'#q-b':'#q-a';
+  const v=num($(inEl).value);
+  if(!isFinite(v)){$(outEl).value='';sum.textContent='';return;}
+  const r=conv(v,from,to,mw);
+  if(!isFinite(r)){$(outEl).value='';sum.innerHTML='<span class="warn">Needs a molecular weight.</span>';return;}
+  $(outEl).value=String(Number(r.toPrecision(6)));
+  sum.textContent=mw>0?`${flat(v)} ${ulab(from)} ÷ ${flat(mw)} g/mol → ${flat(r)} ${ulab(to)}`:`${flat(v)} ${ulab(from)} = ${flat(r)} ${ulab(to)}`;
+}
+$('#q-a').addEventListener('input',()=>{updQuick('a');save();});
+$('#q-b').addEventListener('input',()=>{updQuick('b');save();});
+['#q-au','#q-bu'].forEach(k=>$(k).addEventListener('change',()=>{updQuick('a');save();}));
+$('#q-swap').addEventListener('click',()=>{const au=$('#q-au').value,a=$('#q-a').value;
+  $('#q-au').value=$('#q-bu').value;$('#q-a').value=$('#q-b').value;$('#q-bu').value=au;$('#q-b').value=a;updQuick('a');save();});
+const DIL_IDS=['x-c1','x-u1','x-v1','x-vu1','x-c2','x-u2','x-v2','x-vu2','x-sf','x-sn','x-sv','x-svu','q-a','q-au','q-b','q-bu'];
+DIL_IDS.forEach(id=>{const el=$('#'+id);if(!el||id.startsWith('q-'))return;
+  el.addEventListener(el.tagName==='SELECT'?'change':'input',()=>{updDil2();save();});});
+
+/* ---------------- growth curve ---------------- */
+/* OD(t) = OD0 · 2^((t−t0)/td). Times are minutes past the start, and the clock
+   is only a label on top of that, so a run crossing midnight needs no cases. */
+const W={};
+const hhmm=v=>{const m=/^(\d{1,2}):(\d{2})/.exec(String(v||''));return m?(+m[1])*60+(+m[2]):NaN;};
+function clock(min){const d=Math.floor(min/1440),t=((min%1440)+1440)%1440;
+  let h=Math.floor(t/60),mm=Math.round(t%60);if(mm===60){mm=0;h=(h+1)%24;}
+  const ap=h<12?'AM':'PM',h12=h%12===0?12:h%12;
+  return `${h12}:${String(mm).padStart(2,'0')} ${ap}${d>0?` +${d}d`:''}`;}
+function dur(min){const a=Math.abs(min),h=Math.floor(a/60),m=Math.round(a%60);
+  return (min<0?'−':'')+(h?`${h} h ${m} min`:`${m} min`);}
+const tdMin=()=>{const v=num($('#w-td').value);return $('#w-tu').value==='h'?v*60:v;};
+function odAt(mins){return W.od0*Math.pow(2,mins/W.td);}
+function timeTo(od){return W.td*Math.log2(od/W.od0);}
+
+function updGrowth(){
+  W.od0=num($('#w-od0').value);W.td=tdMin();W.t0=hhmm($('#w-t0').value);
+  W.target=num($('#w-target').value);
+  const out=$('#w-out'),sum=$('#w-sum'),mil=$('#w-mil');
+  const ok=isFinite(W.od0)&&W.od0>0&&isFinite(W.td)&&W.td>0&&isFinite(W.t0);
+  if(!ok){out.innerHTML='<small>Enter a start OD above zero and a doubling time.</small>';sum.textContent='';mil.innerHTML='';drawGrowth();return;}
+  const tgt=isFinite(W.target)&&W.target>0?W.target:0.6;
+  const dt=timeTo(tgt);
+  if(dt<0){out.innerHTML=`<small class="warn">OD ${flat(tgt)} is below the starting OD, so it is already past.</small>`;sum.textContent='';}
+  else{out.innerHTML=`OD ${flat(tgt)} at ${clock(W.t0+dt)}<small>${dur(dt)} after ${clock(W.t0)}, ${flat(dt/W.td)} doublings</small>`;
+    sum.textContent=`t = t₀ + t_d · log₂(${flat(tgt)} ÷ ${flat(W.od0)}) = ${clock(W.t0)} + ${dur(dt)}`;}
+  const marks=[0.05,0.1,0.2,0.3,0.4,0.5,0.6,0.8,1.0,1.5,2.0];
+  mil.innerHTML=marks.map(o=>{const d=timeTo(o),hi=Math.abs(o-tgt)<1e-9;
+    return `<tr class="${hi?'hi':d<0?'past':''}"><td>${o.toFixed(2)}</td><td>${d<0?'—':clock(W.t0+d)}</td></tr>`;}).join('');
+  drawGrowth();
+}
+function updDouble(){
+  const ta=hhmm($('#w-ta').value),tb=hhmm($('#w-tb').value);
+  const oa=num($('#w-oa').value),ob=num($('#w-ob').value);
+  const out=$('#w-dout'),sum=$('#w-dsum'),btn=$('#w-use');
+  btn.disabled=true;W.found=null;
+  if(![ta,tb,oa,ob].every(isFinite)||oa<=0||ob<=0){out.innerHTML='<small>Two readings, two times.</small>';sum.textContent='';return;}
+  // A second clock time at or before the first is read as the next day.
+  let dt=tb-ta;if(dt<=0)dt+=1440;
+  if(ob<=oa){out.innerHTML='<small class="warn">The second OD must be higher than the first.</small>';sum.textContent='';return;}
+  const td=dt*Math.LN2/Math.log(ob/oa);
+  W.found=td;btn.disabled=false;
+  const mu=Math.LN2/td*60;
+  out.innerHTML=`Doubling time ${flat(Math.round(td*10)/10)} min<small>${dur(td)} &#183; ${flat(Math.round(mu*1000)/1000)} h⁻¹ growth rate &#183; ${flat(dt/td)} doublings in ${dur(dt)}</small>`;
+  sum.textContent=`t_d = Δt · ln2 ÷ ln(OD₂/OD₁) = ${dur(dt)} × 0.693 ÷ ln(${flat(ob)}/${flat(oa)}) = ${flat(td)} min`;
+}
+$('#w-use').addEventListener('click',()=>{if(!W.found)return;
+  if($('#w-tu').value==='h')$('#w-td').value=String(Number((W.found/60).toPrecision(5)));
+  else $('#w-td').value=String(Number(W.found.toPrecision(5)));
+  $('#w-t0').value=$('#w-ta').value;$('#w-od0').value=$('#w-oa').value;
+  updGrowth();save();});
+['w-t0','w-od0','w-td','w-tu','w-target','w-scale'].forEach(id=>$('#'+id).addEventListener($('#'+id).tagName==='SELECT'?'change':'input',()=>{updGrowth();save();}));
+['w-ta','w-oa','w-tb','w-ob'].forEach(id=>$('#'+id).addEventListener('input',()=>{updDouble();save();}));
+
+const wcv=$('#w-cv'),wcx=wcv.getContext('2d');
+let wW=0,wH=0;
+function wresize(){const r=wcv.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1);
+  wW=Math.max(1,r.width);wH=Math.max(1,r.height);
+  wcv.width=Math.round(wW*d);wcv.height=Math.round(wH*d);wcx.setTransform(d,0,0,d,0,0);drawGrowth();}
+new ResizeObserver(()=>wresize()).observe(wcv.parentElement);
+function drawGrowth(){
+  const c=wcx;if(!wW)return;
+  const cs=getComputedStyle(document.documentElement);
+  const col=n=>cs.getPropertyValue(n).trim()||'#888';
+  const bg=col('--bg'),line=col('--line'),ink=col('--ink'),mute=col('--mute'),acc=col('--acc');
+  c.clearRect(0,0,wW,wH);c.fillStyle=bg;c.fillRect(0,0,wW,wH);
+  const ok=isFinite(W.od0)&&W.od0>0&&isFinite(W.td)&&W.td>0&&isFinite(W.t0);
+  const P={l:54,r:16,t:16,b:34},pw=wW-P.l-P.r,ph=wH-P.t-P.b;
+  if(!ok||pw<40||ph<40){c.fillStyle=mute;c.font='500 13px "IBM Plex Sans", system-ui, sans-serif';c.textAlign='center';
+    c.fillText('Enter a start OD and a doubling time.',wW/2,wH/2);return;}
+  const tgt=isFinite(W.target)&&W.target>0?W.target:0.6;
+  // Show from the start to a little past whichever is later: the target, or
+  // four doublings. Both matter: a target just above OD0 would otherwise draw
+  // a chart two pixels wide.
+  const tTgt=Math.max(timeTo(tgt),0),tMax=Math.max(tTgt*1.25,W.td*4,30);
+  const logY=$('#w-scale').value==='log';
+  const odMax=Math.max(odAt(tMax),tgt*1.3),odMin=logY?Math.min(W.od0,tgt)/1.6:0;
+  const X=t=>P.l+pw*(t/tMax);
+  const Y=o=>{if(logY){const a=Math.log10(Math.max(o,1e-6)),lo=Math.log10(Math.max(odMin,1e-6)),hi=Math.log10(odMax);
+      return P.t+ph*(1-(a-lo)/(hi-lo));}
+    return P.t+ph*(1-(o-odMin)/(odMax-odMin));};
+  // grid
+  c.strokeStyle=line;c.lineWidth=1;c.fillStyle=mute;
+  c.font='500 11px "IBM Plex Sans", system-ui, sans-serif';
+  const stepH=tMax>720?180:tMax>360?120:tMax>180?60:30;
+  c.textAlign='center';c.textBaseline='top';
+  for(let t=0;t<=tMax+1;t+=stepH){const x=X(t);
+    c.beginPath();c.moveTo(x,P.t);c.lineTo(x,P.t+ph);c.stroke();
+    c.fillText(clock(W.t0+t).replace(' ',''),x,P.t+ph+7);}
+  const yTicks=logY?[0.01,0.02,0.05,0.1,0.2,0.5,1,2,5,10].filter(v=>v>=odMin&&v<=odMax)
+    :Array.from({length:6},(_,i)=>odMin+(odMax-odMin)*i/5);
+  c.textAlign='right';c.textBaseline='middle';
+  for(const o of yTicks){const y=Y(o);if(y<P.t-1||y>P.t+ph+1)continue;
+    c.beginPath();c.moveTo(P.l,y);c.lineTo(P.l+pw,y);c.stroke();
+    c.fillText(o<1?o.toFixed(2).replace(/0$/,''):String(+o.toFixed(2)),P.l-8,y);}
+  // target OD line, always drawn
+  const yT=Y(tgt);
+  c.save();c.setLineDash([5,4]);c.strokeStyle=acc;c.lineWidth=1.5;
+  c.beginPath();c.moveTo(P.l,yT);c.lineTo(P.l+pw,yT);c.stroke();c.restore();
+  c.fillStyle=acc;c.textAlign='left';c.textBaseline='bottom';
+  c.font='600 11px "IBM Plex Sans", system-ui, sans-serif';
+  c.fillText('OD '+flat(tgt),P.l+4,yT-4);
+  // curve
+  c.strokeStyle=ink;c.lineWidth=2;c.lineJoin='round';c.beginPath();
+  for(let i=0;i<=240;i++){const t=tMax*i/240,x=X(t),y=Y(odAt(t));
+    if(i===0)c.moveTo(x,y);else c.lineTo(x,y);}
+  c.stroke();
+  // the moment it crosses the target
+  if(tTgt>0&&tTgt<=tMax){const x=X(tTgt);
+    c.save();c.setLineDash([5,4]);c.strokeStyle=acc;c.lineWidth=1.5;
+    c.beginPath();c.moveTo(x,yT);c.lineTo(x,P.t+ph);c.stroke();c.restore();
+    c.fillStyle=acc;c.beginPath();c.arc(x,yT,5,0,7);c.fill();
+    c.strokeStyle=bg;c.lineWidth=2;c.beginPath();c.arc(x,yT,5,0,7);c.stroke();
+    const lab=clock(W.t0+tTgt);
+    c.font='600 12px "IBM Plex Sans", system-ui, sans-serif';
+    const tw=c.measureText(lab).width+12,bx=Math.min(Math.max(x-tw/2,P.l+2),P.l+pw-tw-2);
+    c.fillStyle=acc;c.beginPath();if(c.roundRect)c.roundRect(bx,yT+10,tw,22,5);else c.rect(bx,yT+10,tw,22);c.fill();
+    c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.fillText(lab,bx+tw/2,yT+21);}
+  // axis titles
+  c.fillStyle=mute;c.font='500 11px "IBM Plex Sans", system-ui, sans-serif';
+  c.save();c.translate(13,P.t+ph/2);c.rotate(-Math.PI/2);c.textAlign='center';c.textBaseline='middle';
+  c.fillText('OD600'+(logY?' (log)':''),0,0);c.restore();
+}
+
+const DIL_SAVE=DIL_IDS.concat(['x-preset','x-formula','x-mw']);
+const GROW_IDS=['w-t0','w-od0','w-td','w-tu','w-target','w-scale','w-ta','w-oa','w-tb','w-ob'];
+function dilState(){const o={solve:dsolve};DIL_SAVE.forEach(id=>o[id]=$('#'+id).value);return o;}
+function growState(){const o={};GROW_IDS.forEach(id=>o[id]=$('#'+id).value);return o;}
+function restoreDil(d){
+  const defs={'x-c1':'10','x-u1':'fold:X','x-v1':'','x-vu1':'µL','x-c2':'1','x-u2':'fold:X','x-v2':'50','x-vu2':'mL',
+    'x-sf':'10','x-sn':'6','x-sv':'1','x-svu':'mL','q-a':'1','q-au':'mv:mg/mL','q-b':'','q-bu':'mol:mM',
+    'x-preset':$('#preset').value,'x-formula':$('#formula').value,'x-mw':$('#mw').value};
+  const src=Object.assign({},defs,d||{});
+  DIL_SAVE.forEach(id=>{if(src[id]!==undefined&&src[id]!==null)$('#'+id).value=src[id];});
+  if(d&&SOLVE.some(([k])=>k===d.solve))dsolve=d.solve;
+  $$('#dl-solve button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.k===dsolve)));
+  // The molecular weight is shared with the converter, so that tab's copy is
+  // the one mirrored across on a cold start.
+  mirrorMW('c');
+  updDil2();updQuick('a');
+}
+function restoreGrow(g){
+  const defs={'w-t0':'05:00','w-od0':'0.05','w-td':'90','w-tu':'min','w-target':'0.6','w-scale':'log',
+    'w-ta':'05:00','w-oa':'0.05','w-tb':'08:00','w-ob':'0.2'};
+  const src=Object.assign({},defs,g||{});
+  GROW_IDS.forEach(id=>{if(src[id]!==undefined&&src[id]!==null)$('#'+id).value=src[id];});
+  updGrowth();updDouble();
+}
+
 function snapshot(){return{calc:{vars:C.vars,ans:C.ans,pre:C.pre,ang:C.ang,norm:C.norm,math:C.math,hist:C.hist.slice(-25)},
-  graph:{lines:G.lines.map(L=>({text:L.text,color:L.color,hid:L.hid,sl:L.sl})),v:G.v,deg:G.deg,min:G.min,ci:G.ci},conv:convState(),hours:HS};}
+  graph:{lines:G.lines.map(L=>({text:L.text,color:L.color,hid:L.hid,sl:L.sl})),v:G.v,deg:G.deg,min:G.min,ci:G.ci},conv:convState(),hours:HS,dil:dilState(),grow:growState()};}
 let svT=0,booted=false;
 function save(){if(!booted)return;clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}},250);}
-const VIEWS=['calc','graph','convert','hours','reference'];
+const VIEWS=['calc','graph','convert','dilute','growth','hours','reference'];
 function route(){let h=location.hash.slice(1);if(!VIEWS.includes(h))h='calc';VIEWS.forEach(v=>$('#v-'+v).classList.toggle('on',v===h));
   $$('.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
-  if(h==='graph')requestAnimationFrame(resize);}
+  if(h==='graph')requestAnimationFrame(resize);
+  // The growth canvas is sized from its box, which is zero while hidden.
+  if(h==='growth')requestAnimationFrame(wresize);}
 addEventListener('hashchange',route);
 function start(data){
   let st=data&&(data.calc||data.graph)?data:null;
@@ -1477,6 +1891,8 @@ function start(data){
   CONV_IDS.forEach(id=>{if(src[id]!==undefined&&src[id]!==null)$('#'+id).value=src[id];});
   if(!$('#mw').value&&$('#formula').value)updMW(true);else{const f=$('#formula').value;if(f.trim()){try{const cc=parseFormula(f);let mw=0;for(const k in cc)mw+=AW[k]*cc[k];$('#mwnote').textContent=Math.abs(mw-mwv())<1e-3?`${subs(f)} = ${flat(mw)} g/mol, from standard atomic weights.`:'Using the MW you entered.';}catch(e){$('#mwnote').textContent='Using the MW you entered.';}}updMW(false);}
   updOther();
+  restoreDil(st&&st.dil);
+  restoreGrow(st&&st.grow);
   booted=true;draw();route();
   try{window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>snapshot());}catch(e){}
 }

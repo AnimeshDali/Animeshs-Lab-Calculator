@@ -18,7 +18,7 @@
    is 0 and cannot be inspected. They are cached anyway: an opaque response is
    still replayable, and the page is readable without them regardless. */
 
-const VERSION = 'labcalc-v1';
+const VERSION = 'labcalc-v2';
 const SHELL = VERSION + '-shell';
 const RUNTIME = VERSION + '-runtime';
 
