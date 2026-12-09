@@ -103,17 +103,6 @@ Where your culture will be, and when.
 It assumes the culture stays in exponential phase, which real cultures leave above roughly OD 1. Late
 predictions are the earliest the culture could get there, not when it will.
 
-### Hours
-
-A weekly clock-in planner.
-
-- Set your weekly hours (37.5, say) and which days you work, then log each day as `7.2`, `7:12` or
-  `7h 12m`. Mark days off.
-- It works out what is left, splits it over the days still open, and gives you a finish time from your start
-  time: 37.5 − 7.2 − 9.9 = 20.4 h → 20.4 ÷ 3 = 6.8 h a day → 9:00 AM + 6 h 48 min = **3:48 PM**.
-- It also suggests other ways to land on the total — a short last day, an earlier start, catching up early in
-  the week — and includes a plain time calculator.
-
 ### M → pM
 
 Every step from M down to pM is ×1,000.
