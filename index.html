@@ -1,0 +1,1461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Animesh&#39;s Lab Calculator</title>
+<meta name="claude:search" content="A scientific calculator app drawn as a silver two-line math-display pocket calculator with stacked fractions, roots and powers, SHIFT and ALPHA keys, memory, CALC, SOLVE and integrals. It adds a Desmos-style grapher with sliders and curve tracing, a lab concentration converter between mass and molar units, a work-hours planner that splits remaining weekly hours across days with finish times, and a molar-to-picomolar reference.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday bench tool: precise, tactile, quiet
+   IDEA a two-line natural-display scientific calculator on a white bench, with graph paper and reagent-label rows beside it
+   PICTURE the calculator itself drawn large; the live graph canvas; conversion rows that read like a dilution chart
+   COLOUR white bench, #131417 at night; charcoal device #25282d; sage LCD #c7d1b5; shift amber #f0a73a; alpha red #e5574e; ink blue #2f6fbf
+   TYPE Barlow Semi Condensed for key legends and headings, Barlow for text, JetBrains Mono for the LCD and figures
+   LAYOUT tabs across the top; calculator centred with its tape beside it on wide screens; expression list left of the graph, stacked above it on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131417);--ink:light-dark(#15171a,#eceef1);--mute:light-dark(#596067,#9ca3ab);--line:light-dark(#e1e4e8,#2b2e34);--panel:light-dark(#f5f6f8,#1b1d21);--field:light-dark(#ffffff,#0f1013);--acc:light-dark(#2f6fbf,#7fb0f0);--bad:light-dark(#b8322a,#ff8a80);--amb:#f0a73a;--red:#e5574e;--lcd:#c7d1b5;--lcdink:#1c2417;--gbg:light-dark(#ffffff,#15171a);--gmi:light-dark(#f0f1f3,#1f2226);--gma:light-dark(#d6dade,#343840);--gax:light-dark(#2e3338,#c8ccd2);--glb:light-dark(#4a5057,#aab0b8);--gpoi:light-dark(#7c828a,#9aa0a8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.mono{font-family:"JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{font:700 21px/1.1 "Barlow Semi Condensed",sans-serif;letter-spacing:-.01em;margin:0 0 10px;display:flex;align-items:center;gap:8px;justify-content:space-between}
+.btn{min-height:38px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:var(--field);cursor:pointer;font:600 15px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.btn:hover{border-color:color-mix(in srgb,var(--ink) 30%,transparent)}
+.btn:focus-visible,.inp:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hint{color:var(--mute);font-size:14px;margin:8px 0 0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;gap:16px;padding:10px max(16px,3vw);border-bottom:1px solid var(--line);flex:none}
+.top h1{font:700 30px/1.05 "Barlow Semi Condensed",sans-serif;letter-spacing:-.02em;margin:0;white-space:nowrap}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--panel);border:1px solid var(--line);padding:4px;border-radius:12px}
+.tabs a{display:grid;place-items:center;min-height:40px;padding:0 18px;border-radius:9px;text-decoration:none;color:var(--mute);font:600 16px "Barlow Semi Condensed",sans-serif;white-space:nowrap}
+.tabs a:hover{color:var(--ink)}
+.tabs a[aria-current=page]{background:var(--bg);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.14)}
+.tabs a:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+main{flex:1;min-height:0;overflow:auto;position:relative}
+.view{display:none}
+.view.on{display:block}
+@media(max-width:640px){.top{padding:8px 10px}.top h1{display:none}.tabs{margin:0;flex:1}.tabs a{flex:1;padding:0 4px;font-size:15px}}
+</style>
+<header class="top">
+  <h1>Animesh&#39;s Lab Calculator</h1>
+  <nav class="tabs" aria-label="Sections"><a href="#calc" aria-current="page">Calc</a><a href="#graph">Graph</a><a href="#convert">Convert</a><a href="#hours">Hours</a><a href="#reference">M→pM</a></nav>
+</header>
+
+<main>
+<section id="v-calc" class="view on" aria-label="Calculator">
+<style>
+.cwrap{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:22px 16px 36px;flex-wrap:wrap}
+.dev{width:min(100%,400px);flex:none;background:linear-gradient(180deg,#f0f2f4 0%,#d9dde2 34%,#c4c9d0 100%);border-radius:24px 24px 38px 38px;padding:10px 12px 22px;box-shadow:inset 0 1px 0 #fff,inset 0 -4px 0 rgba(0,0,0,.12),0 0 0 2px #9aa1ac,0 26px 42px -26px rgba(0,0,0,.55);color:#202328;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.dhead{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 8px}
+.brand{font:700 19px/1.05 "Barlow Semi Condensed",sans-serif;color:#1f2227}
+.brand small{display:block;font:500 12px/1.4 Barlow,sans-serif;color:#565d67}
+.solar{display:flex;gap:2px;padding:3px;background:#2b2d31;border-radius:3px;box-shadow:inset 0 1px 2px #000,0 1px 0 #fff}
+.solar i{width:22px;height:18px;background:linear-gradient(#4b3c35,#2a201c);border-radius:1px}
+.bezel{background:linear-gradient(#3b3e45,#2a2c31);border-radius:10px;padding:9px;margin:2px 2px 12px;box-shadow:0 1px 0 #fff,inset 0 1px 0 rgba(255,255,255,.12)}
+.lcd{position:relative;background:linear-gradient(#d3dfb7,#c3d2a4);color:#1a2214;border-radius:3px;padding:5px 10px 7px;min-height:134px;display:flex;flex-direction:column;box-shadow:inset 0 2px 6px rgba(0,0,0,.32);overflow:hidden}
+.lcd::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(0,0,0,.03) 0 1px,transparent 1px 3px),repeating-linear-gradient(0deg,rgba(0,0,0,.025) 0 1px,transparent 1px 3px);pointer-events:none}
+.lcd.off>*{visibility:hidden}
+.ind{display:flex;gap:7px;font:700 10px/12px "Barlow Semi Condensed",sans-serif;height:12px;flex:none}
+.ind b{opacity:.08}
+.ind b.on{opacity:.85}
+.inl{font:500 19px/28px "JetBrains Mono",monospace;white-space:nowrap;overflow:hidden;margin-top:3px;min-height:30px;padding:1px 0;flex:none}
+.inl .q{font-weight:700}
+.inl .tg{font-size:13px;margin-left:8px}
+.cur{display:inline-block;width:2px;height:1.1em;background:currentColor;vertical-align:-.2em;margin:0 -1px;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.nf{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.86em;line-height:1.2;margin:0 2px}
+.nf>span{padding:0 3px;min-width:.8em;text-align:center}
+.nf>span:first-child{border-bottom:2px solid currentColor}
+.nr>span{display:inline-block;border-top:2px solid currentColor;padding:1px 1px 0;line-height:1.15}
+.np{font-size:.66em;vertical-align:.75em;line-height:0}
+.bx{display:inline-block;min-width:.62em;height:.95em;border:1.5px dashed currentColor;vertical-align:-.12em;opacity:.7;line-height:.95em;text-align:center}
+.outl{margin-top:auto;text-align:right;font:500 30px/1.15 "JetBrains Mono",monospace;white-space:nowrap;overflow:hidden}
+.outl sup{font-size:.55em;vertical-align:.7em;line-height:0}
+.outl .x10{font-size:.7em}
+.outl .tg{font-size:14px;float:left;margin-top:12px;font-weight:700}
+.outl .pf{font-size:13px;float:left;margin-top:12px;opacity:.7}
+.outl .hn{font-size:12px;display:block;text-align:center;opacity:.8}
+.outl .dim{opacity:.45}
+.fr{display:inline-flex;flex-direction:column;align-items:center;vertical-align:middle;font-size:.72em;line-height:1.05}
+.fr>span:first-child{border-bottom:2px solid currentColor;padding:0 3px 1px}
+.rad>span{border-top:2px solid currentColor;padding-left:1px}
+.menu{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;font:500 14px/20px "JetBrains Mono",monospace;margin-top:6px}
+.menu span.on{background:#1a2214;color:#c9d7ab;padding:0 3px;justify-self:start}
+.kg{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));column-gap:6px;row-gap:1px;padding:0 4px}
+.kg.n{grid-template-columns:repeat(5,minmax(0,1fr));column-gap:8px;row-gap:2px;margin-top:12px}
+.kc{display:flex;flex-direction:column}
+.lab{display:flex;justify-content:space-between;align-items:flex-end;gap:2px;font:700 10.5px/14px "Barlow Semi Condensed",sans-serif;height:14px;padding:0 1px;white-space:nowrap;color:#2a2d33}
+.lab.c{justify-content:center;font-size:12px;gap:5px}
+.lab .a{color:#c4263a}
+.k{appearance:none;border:0;margin:0;padding:0;cursor:pointer;height:31px;border-radius:7px;background:linear-gradient(#5d616a,#3f4249);color:#fff;font:600 15px/1 "Barlow Semi Condensed",sans-serif;box-shadow:0 2px 0 #23252a,inset 0 1px 0 rgba(255,255,255,.22);transition:transform .05s,box-shadow .05s;display:flex;align-items:center;justify-content:center}
+.k:active,.k.pr{transform:translateY(2px);box-shadow:0 0 0 #23252a,inset 0 1px 0 rgba(255,255,255,.1);filter:brightness(.9)}
+.k:focus-visible{outline:2px solid #2f6fbf;outline-offset:2px}
+.k.ov{height:25px;border-radius:50%;margin:3px 3px 0;background:linear-gradient(#78829f,#535c7a);box-shadow:0 2px 0 #2e3349,inset 0 1px 0 rgba(255,255,255,.3)}
+.k.lit{box-shadow:0 0 0 2px #f0a73a,0 2px 0 #23252a}
+.ik{display:inline-flex;align-items:center;gap:1px}
+.ik i{display:inline-block;width:8px;height:9px;border:1.5px solid currentColor;border-radius:1px}
+.ik.fv{flex-direction:column;gap:2px}
+.ik.fv b{display:block;width:13px;height:1.5px;background:currentColor}
+.ik.up i{width:6px;height:7px;margin-top:-9px}
+.kg.n .k{height:42px;border-radius:9px;background:linear-gradient(#4a4d55,#2d2f34);color:#fff;font:600 23px/1 "Barlow Semi Condensed",sans-serif;box-shadow:0 3px 0 #15161a,inset 0 1px 0 rgba(255,255,255,.18)}
+.kg.n .k.sm{font-size:17px}
+.kg.n .k.rs{background:linear-gradient(#d4708f,#b24d6e);box-shadow:0 3px 0 #6c2440,inset 0 1px 0 rgba(255,255,255,.3)}
+.kg.n .k:active,.kg.n .k.pr{box-shadow:0 0 0 #15161a;transform:translateY(3px)}
+.dp{grid-column:3/5;grid-row:1/3;position:relative;justify-self:center;align-self:center;width:106px;height:92px}
+.dp .ring{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 28%,#8a93b0,#535c7a 72%);box-shadow:0 3px 0 #2e3349,inset 0 1px 0 rgba(255,255,255,.35)}
+.dp button{position:absolute;border:0;background:transparent;color:#eef0f6;font-size:11px;cursor:pointer;display:grid;place-items:center;padding:0;border-radius:8px}
+.dp button:active{color:#f0a73a}
+.dp button:focus-visible{outline:2px solid #2f6fbf}
+.dp .u{left:30%;right:30%;top:0;height:33%}
+.dp .d{left:30%;right:30%;bottom:0;height:33%}
+.dp .l{top:28%;bottom:28%;left:0;width:30%}
+.dp .r{top:28%;bottom:28%;right:0;width:30%}
+.dp .c{position:absolute;inset:32% 34%;border-radius:50%;background:radial-gradient(circle at 50% 35%,#6b7493,#4a526e);box-shadow:inset 0 1px 3px rgba(0,0,0,.45);pointer-events:none}
+.side{width:min(100%,360px);display:flex;flex-direction:column;gap:16px}
+.tape{list-style:none;margin:0;padding:0;max-height:340px;overflow:auto}
+.tape button{width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;cursor:pointer;display:grid;gap:2px}
+.tape button:hover{background:var(--bg)}
+.tape .e{font:15px/1.5 "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere}
+.tape .r{font:600 16px/1.4 "JetBrains Mono",monospace;text-align:right;overflow-wrap:anywhere}
+.mem{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.mem div{background:var(--field);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:13px/1.4 "JetBrains Mono",monospace;display:flex;justify-content:space-between;gap:6px;overflow:hidden}
+.mem b{font:700 14px/1.4 "Barlow Semi Condensed",sans-serif}
+.mem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbd{display:none}
+@media(min-width:900px){.kbd{display:block}}
+@media(max-width:640px){.cwrap{padding:10px 8px 28px}.dev{border-radius:22px 22px 32px 32px}}
+</style>
+<div class="cwrap">
+  <div class="dev" id="dev">
+    <div class="dhead"><span class="brand">LabCalc<small>two-line math display</small></span><span class="solar" aria-hidden="true"><i></i><i></i><i></i><i></i></span></div>
+    <div class="bezel"><div class="lcd" id="lcd" aria-live="polite">
+      <div class="ind" id="ind"><b data-i="S">S</b><b data-i="A">A</b><b data-i="M">M</b><b data-i="STO">STO</b><b data-i="RCL">RCL</b><b data-i="hyp">hyp</b><b data-i="ang" class="on">D</b><b data-i="Math">Math</b><b data-i="ENG">ENG</b></div>
+      <div class="inl" id="inl"></div>
+      <div class="outl" id="outl"></div>
+      <div class="menu" id="menu" hidden></div>
+    </div></div>
+    <div class="kg" id="kgt"></div>
+    <div class="kg n" id="kgn"></div>
+  </div>
+  <aside class="side">
+    <div class="card"><h2>Tape <button class="btn" id="tclr" type="button">Clear</button></h2><ul class="tape" id="tape"></ul><p class="hint" id="tempty">Each answer lands here. Tap one to edit it again.</p></div>
+    <div class="card"><h2>Memory <button class="btn" id="mclr" type="button">Clear</button></h2><div class="mem" id="mem"></div>
+      <p class="hint">The fraction key (or / on a keyboard) builds a stacked fraction: type the top, press ▼ or ▶, type the bottom. A number typed just before it becomes the top. √ and xʸ work the same way.</p>
+      <p class="hint">SHIFT then RCL stores the answer in the next variable key. ALPHA types a variable. CALC asks for each variable in turn; SHIFT CALC solves for X. MODE sets degrees, radians, Norm1/Norm2 and fraction answers.</p>
+      <p class="hint kbd">Keyboard: digits, + − * / ^ ( ), Enter, Backspace, Esc, arrows, s c t for trig, r for √, l for ln, g for log.</p>
+      <button class="btn" id="tograph" type="button" style="margin-top:10px" disabled>Graph this expression</button>
+    </div>
+  </aside>
+</div>
+</section>
+
+<section id="v-graph" class="view" aria-label="Grapher">
+<style>
+#v-graph.on{display:flex;height:100%}
+.gl{width:360px;flex:none;border-right:1px solid var(--line);display:flex;flex-direction:column;background:var(--bg);min-height:0}
+.gh{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--line);flex:none}
+.gh b{font:700 18px "Barlow Semi Condensed",sans-serif;margin-right:auto}
+.kp{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;border-bottom:1px solid var(--line);flex:none;scrollbar-width:thin}
+.kp button{flex:none;min-width:40px;height:38px;padding:0 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);font:15px "JetBrains Mono",monospace;cursor:pointer}
+.kp button:active{background:var(--line)}
+.glist{flex:1;overflow:auto;min-height:0}
+.ln{display:flex;border-bottom:1px solid var(--line);background:var(--bg)}
+.ln.sel{background:color-mix(in srgb,var(--acc) 7%,var(--bg))}
+.ln .tag{width:46px;flex:none;display:flex;justify-content:center;padding-top:13px;background:var(--panel);border-right:1px solid var(--line);color:var(--mute);font:600 13px Barlow,sans-serif}
+.dot{width:24px;height:24px;border-radius:50%;border:3px solid var(--c);background:var(--c);cursor:pointer;padding:0}
+.dot.off{background:transparent}
+.dot:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.ln .bd{flex:1;padding:4px 2px 6px 10px}
+.ex{width:100%;border:0;background:transparent;font:17px/1.5 "JetBrains Mono",monospace;padding:8px 0;outline:none}
+.ln .x{width:38px;flex:none;border:0;background:none;color:var(--mute);font-size:22px;cursor:pointer;align-self:flex-start;height:44px}
+.ln .x:hover{color:var(--ink)}
+.sub{font-size:14px;color:var(--mute)}
+.sub:empty{display:none}
+.sub .val{font:600 15px "JetBrains Mono",monospace;color:var(--ink);text-align:right;padding-right:6px}
+.sub .er{color:var(--bad)}
+.sub .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.sub .chips button{min-height:32px;border-radius:16px;border:1px solid var(--line);background:var(--panel);padding:0 12px;cursor:pointer;font:600 14px Barlow,sans-serif}
+.sl{display:flex;align-items:center;gap:6px;padding:2px 4px 4px 0}
+.sl .rg{flex:1;accent-color:var(--acc);height:28px}
+.sl input[type=number]{width:58px;height:30px;border:1px solid var(--line);border-radius:6px;background:var(--field);font:13px "JetBrains Mono",monospace;padding:0 4px;text-align:center}
+.sl .play{width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-size:12px;flex:none}
+.gfoot{padding:10px;border-top:1px solid var(--line);flex:none;display:flex;flex-direction:column;gap:8px}
+.gfoot details{font-size:14px;color:var(--mute)}
+.gfoot summary{cursor:pointer;font:600 15px "Barlow Semi Condensed",sans-serif;color:var(--ink)}
+.gfoot code{font-family:"JetBrains Mono",monospace;font-size:13px;color:var(--ink)}
+.gc{flex:1;position:relative;min-height:300px}
+.gc canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.gc canvas:active{cursor:grabbing}
+.gtools{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px}
+.gtools button{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg);box-shadow:0 1px 3px rgba(0,0,0,.14);font:600 18px "Barlow Semi Condensed",sans-serif;cursor:pointer}
+.gtools button:focus-visible{outline:2px solid var(--acc)}
+.gl.min .kp,.gl.min .glist,.gl.min .gfoot{display:none}
+@media(min-width:761px){.gl.min{width:auto;border-right:1px solid var(--line)}.gl.min .gh b{display:none}}
+@media(max-width:760px){#v-graph.on{flex-direction:column}.gl{width:auto;border-right:0;border-bottom:1px solid var(--line);max-height:46%}.gfoot{padding:8px 10px}}
+</style>
+<div class="gl" id="gl">
+  <div class="gh"><b>Expressions</b><button class="btn" id="gadd" type="button">Add</button><button class="btn" id="gmin" type="button" aria-expanded="true">Hide</button></div>
+  <div class="kp" id="kp" aria-label="Insert a symbol"></div>
+  <div class="glist" id="glist"></div>
+  <div class="gfoot">
+    <details><summary>What can I type?</summary>
+      <p><code>y = x²</code>, <code>x = 3</code>, <code>x² + y² = 9</code>, <code>r = 2cos(3θ)</code>, <code>(cos t, 2sin t)</code>, <code>(2, 3)</code>, <code>y &lt; x + 1</code>, <code>f(x) = x³ − x</code> then <code>f'(x)</code>, <code>y = √x {0 &lt; x &lt; 4}</code>, <code>int(t², 0, x)</code>. A letter you haven't defined gets an add-slider button. Tap a curve to trace it and show its roots, turning points and intersections. Trig uses radians unless you switch to Deg.</p>
+      <p>The starting lines are an example.</p>
+    </details>
+    <button class="btn" id="gclr" type="button">Clear all</button>
+  </div>
+</div>
+<div class="gc" id="gc"><canvas id="gcv" aria-label="Graph canvas. Drag to pan, pinch or scroll to zoom."></canvas>
+  <div class="gtools"><button id="zin" type="button" aria-label="Zoom in">+</button><button id="zout" type="button" aria-label="Zoom out">−</button><button id="zhome" type="button" aria-label="Reset view">⌂</button><button id="gang" type="button" aria-label="Switch angle unit">Rad</button></div>
+</div>
+</section>
+
+<section id="v-convert" class="view" aria-label="Unit converter">
+<style>
+.cv{max-width:1200px;margin:0 auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:18px;align-items:start}
+.cv .col{display:flex;flex-direction:column;gap:18px}
+.fld{display:flex;flex-direction:column;gap:4px}
+.fld label{font:600 14px "Barlow Semi Condensed",sans-serif;color:var(--mute)}
+.inp{height:44px;border:1px solid color-mix(in srgb,var(--ink) 22%,transparent);border-radius:10px;background:var(--field);padding:0 12px;font-size:16px;width:100%}
+select.inp{padding-right:6px}
+.big{font:600 20px "JetBrains Mono",monospace}
+.g3{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr);gap:10px}
+.pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,9.5em);gap:8px}
+.pair+.pair{margin-top:10px}
+.res{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-top:14px}
+.rl h3{font:700 16px "Barlow Semi Condensed",sans-serif;margin:0 0 2px;color:var(--mute)}
+.row{display:grid;grid-template-columns:4.4em minmax(0,1fr);column-gap:10px;padding:7px 6px;border:0;border-bottom:1px solid var(--line);cursor:pointer;background:none;width:100%;text-align:left;border-radius:0}
+.row:hover{background:var(--bg)}
+.row .u{font:600 15px/1.3 "Barlow Semi Condensed",sans-serif;grid-row:span 2;white-space:nowrap}
+.row .v{font:500 15px/1.3 "JetBrains Mono",monospace;text-align:right;overflow-wrap:anywhere}
+.row .p{font:13px/1.3 "JetBrains Mono",monospace;color:var(--mute);text-align:right}
+.row.src{background:color-mix(in srgb,var(--acc) 12%,transparent);border-radius:6px}
+.miss{font-size:14px;color:var(--mute);padding:10px 4px}
+.out{font:700 clamp(26px,4.4vw,36px)/1.15 "JetBrains Mono",monospace;margin:14px 0 4px;overflow-wrap:anywhere}
+.out small{font:500 16px Barlow,sans-serif;color:var(--mute);display:block;margin-top:4px}
+.sum{font:14px/1.5 "JetBrains Mono",monospace;color:var(--mute);overflow-wrap:anywhere;margin:4px 0 0}
+.warn{color:var(--bad)}
+.seg{display:flex;gap:3px;background:var(--field);border:1px solid var(--line);padding:3px;border-radius:10px;flex-wrap:wrap;margin-bottom:10px}
+.seg button{flex:1;min-height:38px;border:0;border-radius:7px;background:none;font:600 15px "Barlow Semi Condensed",sans-serif;cursor:pointer;color:var(--mute)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:10px;opacity:0;transition:opacity .2s;pointer-events:none;font:600 15px Barlow,sans-serif;z-index:9}
+.toast.on{opacity:1}
+@media(max-width:900px){.cv{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.g3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g3 .fld:first-child{grid-column:1/-1}.res{grid-template-columns:minmax(0,1fr)}.cv{padding:14px 12px 32px}}
+</style>
+<div class="cv">
+  <div class="col">
+    <div class="card">
+      <h2>Compound</h2>
+      <div class="g3">
+        <div class="fld"><label for="preset">Common reagent</label><select id="preset" class="inp"></select></div>
+        <div class="fld"><label for="formula">Formula</label><input id="formula" class="inp mono" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="e.g. MgCl2·6H2O"></div>
+        <div class="fld"><label for="mw">MW (g/mol)</label><input id="mw" class="inp mono" inputmode="decimal" autocomplete="off"></div>
+      </div>
+      <p class="hint" id="mwnote"></p>
+    </div>
+    <div class="card">
+      <h2>Concentration</h2>
+      <div class="pair"><div class="fld"><label for="c-val">Value</label><input id="c-val" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="c-unit">Unit</label><select id="c-unit" class="inp"></select></div></div>
+      <div class="res"><div class="rl"><h3>Molar</h3><div id="res-mol"></div></div><div class="rl"><h3>Mass per volume</h3><div id="res-mv"></div></div></div>
+      <p class="hint">Tap a row to copy its number. Converting between mass and molar units uses the MW above. ppm and ppb assume a dilute water solution (1 ppm = 1 mg/L).</p>
+    </div>
+  </div>
+  <div class="col">
+    <div class="card">
+      <h2>Make a solution</h2>
+      <div class="pair"><div class="fld"><label for="m-val">Target concentration</label><input id="m-val" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="m-unit">Unit</label><select id="m-unit" class="inp"></select></div></div>
+      <div class="pair"><div class="fld"><label for="m-vol">Final volume</label><input id="m-vol" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="m-vu">Unit</label><select id="m-vu" class="inp"><option>L</option><option>mL</option><option>µL</option></select></div></div>
+      <div class="out" id="m-out"></div>
+      <p class="sum" id="m-sum"></p>
+    </div>
+    <div class="card">
+      <h2>Dilute a stock</h2>
+      <div class="pair"><div class="fld"><label for="d-c1">Stock concentration</label><input id="d-c1" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="d-u1">Unit</label><select id="d-u1" class="inp"></select></div></div>
+      <div class="pair"><div class="fld"><label for="d-c2">Final concentration</label><input id="d-c2" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="d-u2">Unit</label><select id="d-u2" class="inp"></select></div></div>
+      <div class="pair"><div class="fld"><label for="d-v2">Final volume</label><input id="d-v2" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="d-vu">Unit</label><select id="d-vu" class="inp"><option>L</option><option>mL</option><option>µL</option></select></div></div>
+      <div class="out" id="d-out"></div>
+      <p class="sum" id="d-sum"></p>
+    </div>
+    <div class="card">
+      <h2>Other units</h2>
+      <div class="seg" id="o-cat" role="group" aria-label="Quantity"></div>
+      <div class="pair"><div class="fld"><label for="o-val">Value</label><input id="o-val" class="inp big" inputmode="decimal" autocomplete="off"></div><div class="fld"><label for="o-unit">Unit</label><select id="o-unit" class="inp"></select></div></div>
+      <div id="o-res" style="margin-top:12px"></div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</section>
+
+<section id="v-hours" class="view" aria-label="Work hours planner">
+<style>
+.hw{max-width:1240px;margin:0 auto;padding:20px max(16px,3vw) 40px;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);grid-template-areas:"in sum" "tc pl";gap:18px;align-items:start}
+#h-in{grid-area:in}
+#h-sumc{grid-area:sum}
+#h-pl{grid-area:pl}
+#h-tc{grid-area:tc}
+.hset{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:10px}
+.hset .inp{font-family:"JetBrains Mono",monospace}
+.days{margin-top:14px}
+.dy{display:grid;grid-template-columns:6em minmax(0,5.6em) minmax(9.4em,9.4em) minmax(0,1fr) auto;grid-template-areas:"n h s p o";gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.dy .dn{grid-area:n;font:700 17px/1.1 "Barlow Semi Condensed",sans-serif}
+.dy .dn small{display:block;font:600 13px Barlow,sans-serif;color:var(--acc)}
+.dy .hi{grid-area:h}
+.dy .si{grid-area:s}
+.dy .pl{grid-area:p;font:14px/1.35 "JetBrains Mono",monospace;color:var(--mute)}
+.dy .pl b{color:var(--ink);font-weight:600}
+.dy .ob{grid-area:o}
+.dy .inp{height:42px;padding:0 8px;font:16px "JetBrains Mono",monospace}
+input[type=time].inp{padding:0 6px;font-variant-numeric:tabular-nums}
+.dy.is-off .hi,.dy.is-off .si{opacity:.45}
+.dy .bad{border-color:var(--bad)}
+.ob{min-height:42px;min-width:54px;border-radius:9px;border:1px solid var(--line);background:var(--field);cursor:pointer;font:600 15px "Barlow Semi Condensed",sans-serif;color:var(--mute)}
+.ob[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.ob:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.hbig{font:700 clamp(46px,7vw,66px)/1 "Barlow Semi Condensed",sans-serif;letter-spacing:-.02em;margin:0}
+.hbig small{font:500 19px Barlow,sans-serif;color:var(--mute);letter-spacing:0;margin-left:8px}
+.hper{font-size:18px;margin:10px 0 16px;line-height:1.45}
+.hper b{font-family:"JetBrains Mono",monospace;font-weight:700}
+.tbar{height:14px;border-radius:7px;background:var(--line);overflow:hidden;display:flex}
+.tbar i{display:block;height:100%}
+.tleg{display:flex;justify-content:space-between;gap:10px;font:13px "JetBrains Mono",monospace;color:var(--mute);margin:5px 0 16px}
+.bars{display:grid;gap:7px}
+.br{display:grid;grid-template-columns:2.8em minmax(0,1fr) 4.4em;gap:8px;align-items:center;font:14px "JetBrains Mono",monospace}
+.br .lb{font:600 15px "Barlow Semi Condensed",sans-serif}
+.br .tr{position:relative;height:22px;background:color-mix(in srgb,var(--line) 55%,transparent);border-radius:5px}
+.br .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
+.lgd{background:var(--acc)}
+.pnd{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 60%,transparent) 0 6px,color-mix(in srgb,var(--acc) 24%,transparent) 6px 12px)}
+.br .sd{position:absolute;top:-3px;bottom:-3px;width:0;border-left:2px dashed var(--mute)}
+.br .vl{text-align:right;white-space:nowrap}
+.br .of{font:600 14px Barlow,sans-serif;color:var(--mute);padding-left:8px;line-height:22px}
+.key{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;color:var(--mute);margin-top:10px}
+.key span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.key .k1::before{background:var(--acc)}
+.key .k2::before{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--acc) 60%,transparent) 0 3px,color-mix(in srgb,var(--acc) 24%,transparent) 3px 6px)}
+.key .k3::before{width:0;border-left:2px dashed var(--mute);border-radius:0}
+.work{margin:16px 0 0;padding:12px 14px;border-radius:10px;background:var(--bg);border:1px solid var(--line);font:14px/1.75 "JetBrains Mono",monospace;overflow-wrap:anywhere}
+.plan{padding:12px 0;border-top:1px solid var(--line)}
+.plan:first-child{border-top:0;padding-top:0}
+.plan h3{font:700 18px/1.2 "Barlow Semi Condensed",sans-serif;margin:0 0 3px}
+.plan p{margin:0 0 6px;color:var(--mute);font-size:15px}
+.plan ul{list-style:none;margin:0;padding:0;font:14px/1.75 "JetBrains Mono",monospace}
+.plan li{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.plan li b{font:600 15px "Barlow Semi Condensed",sans-serif}
+.tc{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:end}
+.tco{margin:10px 0 16px}
+.tco b{display:block;font:700 28px/1.1 "JetBrains Mono",monospace}
+.tco span{color:var(--mute);font-size:15px}
+.tco:last-child{margin-bottom:0}
+@media(max-width:900px){.hw{grid-template-columns:minmax(0,1fr);grid-template-areas:"sum" "in" "pl" "tc"}}
+@media(max-width:560px){.hw{padding:14px 12px 32px}.hset{grid-template-columns:repeat(2,minmax(0,1fr))}.dy{grid-template-columns:minmax(0,1fr) minmax(9em,1fr) auto;grid-template-areas:"n n o" "h s s" "p p p"}}
+</style>
+<div class="hw">
+  <div class="card" id="h-in">
+    <h2>Your week <button class="btn" id="h-clear" type="button">New week</button></h2>
+    <div class="hset">
+      <div class="fld"><label for="h-tgt">Weekly hours</label><input id="h-tgt" class="inp" inputmode="decimal" autocomplete="off"></div>
+      <div class="fld"><label for="h-n">Workdays</label><select id="h-n" class="inp"><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></div>
+      <div class="fld"><label for="h-start">Usual start</label><input id="h-start" class="inp" type="time"></div>
+      <div class="fld"><label for="h-brk">Unpaid break, min</label><input id="h-brk" class="inp" inputmode="numeric" autocomplete="off"></div>
+    </div>
+    <div class="days" id="h-days"></div>
+    <p class="hint">Type clocked hours as 7.2, 7:12 or 7h 12m. Leave a day blank to plan it, or mark it Off to skip it. Each day can have its own start time. The Monday and Tuesday hours to start with are the example from your message.</p>
+  </div>
+  <div class="card" id="h-sumc">
+    <p class="hbig" id="h-left"></p>
+    <p class="hper" id="h-per"></p>
+    <div class="tbar" id="h-tbar"></div>
+    <div class="tleg" id="h-tleg"></div>
+    <div class="bars" id="h-bars"></div>
+    <div class="key"><span class="k1">Logged</span><span class="k2">Planned</span><span class="k3" id="h-stdkey">Standard day</span></div>
+    <div class="work" id="h-work"></div>
+  </div>
+  <div class="card" id="h-pl"><h2>Ways to make it up</h2><div id="h-plans"></div></div>
+  <div class="card" id="h-tc"><h2>Time calculator</h2>
+      <div class="tc"><div class="fld"><label for="t-s">Start</label><input id="t-s" class="inp" type="time"></div><div class="fld"><label for="t-d">Hours to add</label><input id="t-d" class="inp mono" autocomplete="off"></div></div>
+      <div class="tco" id="t-o1"></div>
+      <div class="tc"><div class="fld"><label for="t-a">From</label><input id="t-a" class="inp" type="time"></div><div class="fld"><label for="t-b">To</label><input id="t-b" class="inp" type="time"></div></div>
+      <div class="tco" id="t-o2"></div>
+  </div>
+</div>
+</section>
+
+<section id="v-reference" class="view" aria-label="Molar to picomolar reference">
+<style>
+.rf{max-width:1100px;margin:0 auto;padding:24px max(16px,3vw) 44px}
+.rf h2.t{font:700 clamp(32px,5vw,46px)/1.05 "Barlow Semi Condensed",sans-serif;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.rf .lede{font-size:17px;color:var(--mute);margin:0 0 18px;max-width:62ch}
+.ladder{display:flex;align-items:stretch;flex-wrap:wrap;gap:0;margin:0 0 22px;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ladder div{flex:1 1 90px;padding:14px 12px;text-align:center;background:var(--panel);border-right:1px solid var(--line)}
+.ladder div:last-child{border-right:0}
+.ladder b{display:block;font:700 30px/1 "Barlow Semi Condensed",sans-serif}
+.ladder span{display:block;font:13px/1.4 "JetBrains Mono",monospace;color:var(--mute);margin-top:6px}
+.ladder i{font-style:normal;display:block;font:600 13px Barlow,sans-serif;color:var(--acc);margin-top:6px}
+.rg2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;margin-bottom:18px}
+.rf h3{font:700 20px/1.15 "Barlow Semi Condensed",sans-serif;margin:0 0 8px}
+.rf table{border-collapse:collapse;width:100%}
+.rf th{font:600 14px "Barlow Semi Condensed",sans-serif;color:var(--mute);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+.rf td{padding:9px 8px;border-bottom:1px solid var(--line);font:15px/1.35 "JetBrains Mono",monospace;vertical-align:top}
+.rf td{white-space:nowrap}
+.mx td:first-child{font:600 16px "Barlow Semi Condensed",sans-serif}
+.rf .num{text-align:right;white-space:nowrap}
+.scroll{overflow-x:auto}
+.mx td,.mx th{text-align:right;white-space:nowrap}
+.mx th:first-child,.mx td:first-child{text-align:left}
+.mx td small{display:block;color:var(--mute);font-size:12px}
+.mx td.one{color:var(--mute)}
+.eq{margin:0;padding:0;list-style:none}
+.eq li{padding:8px 0;border-bottom:1px solid var(--line);font:15px/1.45 "JetBrains Mono",monospace}
+@media(max-width:760px){.rg2{grid-template-columns:minmax(0,1fr)}.rf td{font-size:14px;padding:8px 6px}}
+@media(max-width:600px){.ladder div{flex:1 1 0;padding:12px 2px}.ladder b{font-size:22px}.ladder span{font-size:13px;letter-spacing:-.03em}.ladder i{display:none}.rf td{font-size:13px;padding:8px 4px}.rf .card{padding:12px 10px}}
+</style>
+<div class="rf">
+  <h2 class="t">Molar to picomolar</h2>
+  <p class="lede">Every step from M down to pM is a factor of 1,000 (10³). Going down a step, multiply the number by 1,000; going up, divide by 1,000.</p>
+  <div class="ladder" aria-label="Unit ladder">
+    <div><b>M</b><span>10⁰ M</span></div>
+    <div><b>mM</b><span>10⁻³ M</span><i>× 1,000 from M</i></div>
+    <div><b>µM</b><span>10⁻⁶ M</span><i>× 1,000 from mM</i></div>
+    <div><b>nM</b><span>10⁻⁹ M</span><i>× 1,000 from µM</i></div>
+    <div><b>pM</b><span>10⁻¹² M</span><i>× 1,000 from nM</i></div>
+  </div>
+  <div class="rg2">
+    <div class="card"><h3>1 molar in smaller units</h3>
+      <div class="scroll"><table><thead><tr><th>Power of ten</th><th class="num">Written out</th></tr></thead><tbody>
+      <tr><td>1 M = 10³ mM</td><td class="num">1,000 mM</td></tr>
+      <tr><td>1 M = 10⁶ µM</td><td class="num">1,000,000 µM</td></tr>
+      <tr><td>1 M = 10⁹ nM</td><td class="num">1,000,000,000 nM</td></tr>
+      <tr><td>1 M = 10¹² pM</td><td class="num">1,000,000,000,000 pM</td></tr>
+      </tbody></table></div>
+    </div>
+    <div class="card"><h3>Each unit back in molar</h3>
+      <div class="scroll"><table><thead><tr><th>Power of ten</th><th class="num">Written out</th></tr></thead><tbody>
+      <tr><td>1 mM = 10⁻³ M</td><td class="num">0.001 M</td></tr>
+      <tr><td>1 µM = 10⁻⁶ M</td><td class="num">0.000001 M</td></tr>
+      <tr><td>1 nM = 10⁻⁹ M</td><td class="num">0.000000001 M</td></tr>
+      <tr><td>1 pM = 10⁻¹² M</td><td class="num">0.000000000001 M</td></tr>
+      </tbody></table></div>
+    </div>
+  </div>
+  <div class="card" style="margin-bottom:18px"><h3>Any unit to any unit</h3>
+    <p class="hint" style="margin:0 0 8px">Read across a row: 1 of the row unit equals the number in the column.</p>
+    <div class="scroll"><table class="mx"><thead><tr><th>1 …</th><th>M</th><th>mM</th><th>µM</th><th>nM</th><th>pM</th></tr></thead><tbody>
+    <tr><td>M</td><td class="one">1</td><td>10³<small>1,000</small></td><td>10⁶<small>1,000,000</small></td><td>10⁹<small>1,000,000,000</small></td><td>10¹²<small>1,000,000,000,000</small></td></tr>
+    <tr><td>mM</td><td>10⁻³<small>0.001</small></td><td class="one">1</td><td>10³<small>1,000</small></td><td>10⁶<small>1,000,000</small></td><td>10⁹<small>1,000,000,000</small></td></tr>
+    <tr><td>µM</td><td>10⁻⁶<small>0.000001</small></td><td>10⁻³<small>0.001</small></td><td class="one">1</td><td>10³<small>1,000</small></td><td>10⁶<small>1,000,000</small></td></tr>
+    <tr><td>nM</td><td>10⁻⁹<small>0.000000001</small></td><td>10⁻⁶<small>0.000001</small></td><td>10⁻³<small>0.001</small></td><td class="one">1</td><td>10³<small>1,000</small></td></tr>
+    <tr><td>pM</td><td>10⁻¹²<small>0.000000000001</small></td><td>10⁻⁹<small>0.000000001</small></td><td>10⁻⁶<small>0.000001</small></td><td>10⁻³<small>0.001</small></td><td class="one">1</td></tr>
+    </tbody></table></div>
+  </div>
+  <div class="rg2">
+    <div class="card"><h3>Molar to mass per volume</h3>
+      <ul class="eq">
+        <li>g/L = M × MW</li>
+        <li>mg/L (= µg/mL) = mM × MW</li>
+        <li>µg/L (= ng/mL) = µM × MW</li>
+        <li>ng/L (= pg/mL) = nM × MW</li>
+      </ul>
+      <p class="hint">MW in g/mol. Keep the prefixes matched and the arithmetic is one multiplication.</p>
+    </div>
+    <div class="card"><h3>Mass per volume equivalents</h3>
+      <ul class="eq">
+        <li>1 g/L = 1 mg/mL = 1 µg/µL</li>
+        <li>1 mg/mL = 1,000 µg/mL = 10⁶ ng/mL</li>
+        <li>1 µg/mL = 1 mg/L = 1 ng/µL</li>
+        <li>1% w/v = 1 g/100 mL = 10 mg/mL</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</section>
+</main>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SUPD='⁰¹²³⁴⁵⁶⁷⁸⁹';
+const sup=n=>String(n).replace(/-/g,'⁻').replace(/\d/g,d=>SUPD[d]);
+const minus=s=>String(s).replace(/-/g,'−');
+
+/*ENGINE-START*/
+const FN_LIST=['arcsinh','arccosh','arctanh','arcsin','arccos','arctan','asinh','acosh','atanh','asin','acos','atan','sinh','cosh','tanh','sin','cos','tan','sec','csc','cot','sqrt','cbrt','root','abs','exp','ln','log','floor','ceil','round','sign','sgn','min','max','mod','gcd','lcm','int','diff','sum','prod','rand'];
+const FUNCS=new Set(FN_LIST);
+const NAMES=[...FN_LIST,'nCr','nPr','pi','tau','theta','Ans','PreAns'].sort((a,b)=>b.length-a.length);
+const ALIAS={arcsin:'asin',arccos:'acos',arctan:'atan',arcsinh:'asinh',arccosh:'acosh',arctanh:'atanh',sgn:'sign'};
+const INV={sin:'asin',cos:'acos',tan:'atan',sinh:'asinh',cosh:'acosh',tanh:'atanh'};
+const DUMMYF=new Set(['int','diff','sum','prod']);
+function SE(m){const e=new Error(m||'Syntax ERROR');e.syn=1;return e;}
+
+function tokenize(src){
+  const s=src.replace(/[×·⋅∙]/g,'*').replace(/[÷⁄]/g,'/').replace(/[−–—]/g,'-').replace(/≤/g,'<=').replace(/≥/g,'>=')
+    .replace(/\*\*/g,'^').replace(/π/g,'pi').replace(/θ/g,'theta').replace(/τ/g,'tau').replace(/√/g,'sqrt').replace(/∛/g,'cbrt').replace(/∫/g,'int').replace(/Σ/g,'sum');
+  const T=[];let i=0;
+  while(i<s.length){
+    const c=s[i];
+    if(c===' '||c==='\t'||c==='\n'){i++;continue;}
+    if(/[0-9.]/.test(c)||c==='ᴇ'){
+      let str='1';
+      if(c!=='ᴇ'){const m=/^(\d+\.?\d*|\.\d+)/.exec(s.slice(i));if(!m)throw SE();str=m[1];i+=str.length;if(s[i]==='.')throw SE();}
+      if(s[i]==='ᴇ'){const m=/^ᴇ([+-]?\d+)/.exec(s.slice(i));if(!m)throw SE();str+='e'+m[1];i+=m[0].length;}
+      const v=parseFloat(str);if(!isFinite(v))throw SE();T.push({t:'num',v});continue;
+    }
+    if(SUPD.includes(c)||c==='⁻'){
+      let str='';while(i<s.length&&(SUPD.includes(s[i])||s[i]==='⁻')){str+=s[i]==='⁻'?'-':SUPD.indexOf(s[i]);i++;}
+      if(str==='2')T.push({t:'post',v:'²'});else if(str==='3')T.push({t:'post',v:'³'});else if(str==='-1')T.push({t:'post',v:'⁻¹'});
+      else{const n=parseFloat(str);if(!isFinite(n))throw SE();T.push({t:'op',v:'^'},{t:'num',v:n});}
+      continue;
+    }
+    if(/[A-Za-z]/.test(c)){
+      if(s.startsWith('Ran#',i)){T.push({t:'id',v:'rand'});i+=4;continue;}
+      let nm=null;for(const k of NAMES){if(s.startsWith(k,i)){nm=k;break;}}
+      if(nm){T.push({t:'id',v:nm});i+=nm.length;continue;}
+      let name=c;i++;
+      const m=/^_(\{?)([A-Za-z0-9]+)\}?/.exec(s.slice(i));if(m){name+='_'+m[2];i+=m[0].length;}
+      T.push({t:'id',v:name});continue;
+    }
+    const two=s.slice(i,i+2);
+    if(two==='<='||two==='>='){T.push({t:'rel',v:two});i+=2;continue;}
+    if(c==='<'||c==='>'||c==='='){T.push({t:'rel',v:c});i++;continue;}
+    if('+-*/^'.includes(c)){T.push({t:'op',v:c});i++;continue;}
+    if(c==='('||c==='['){T.push({t:'('});i++;continue;}
+    if(c===')'||c===']'){T.push({t:')'});i++;continue;}
+    if(c==='{'||c==='}'){T.push({t:c});i++;continue;}
+    if(c===','){T.push({t:','});i++;continue;}
+    if(c==='|'){T.push({t:'|'});i++;continue;}
+    if(c==='!'||c==='°'||c==='%'){T.push({t:'post',v:c});i++;continue;}
+    if(c==="'"||c==='′'){T.push({t:'prime'});i++;continue;}
+    throw SE();
+  }
+  return T;
+}
+
+function parseTokens(T,opt){
+  let p=0,abs=0;const uf=opt.funcs||new Set();
+  const pk=()=>T[p];
+  const isOp=(t,v)=>t&&t.t==='op'&&t.v===v;
+  const isFn=n=>FUNCS.has(n);
+  function starts(t,stop){
+    if(!t)return false;
+    if(t.t==='num'||t.t==='(')return true;
+    if(t.t==='|')return abs===0;
+    if(t.t==='id'){if(t.v==='nCr'||t.v==='nPr')return false;if(stop&&(isFn(t.v)||uf.has(t.v)))return false;return true;}
+    return false;
+  }
+  function list(){const it=[expr()];while(pk()&&pk().t===','){p++;it.push(expr());}return it;}
+  function expr(){let a=mul();for(;;){const t=pk();if(isOp(t,'+')||isOp(t,'-')){p++;a={k:'bin',op:t.v,a,b:mul()};}else return a;}}
+  function mul(){let a=imp(false);for(;;){const t=pk();if(isOp(t,'*')||isOp(t,'/')||(t&&t.t==='id'&&(t.v==='nCr'||t.v==='nPr'))){p++;a={k:'bin',op:t.v,a,b:imp(false)};}else return a;}}
+  function imp(stop){let a=unary();while(starts(pk(),stop))a={k:'bin',op:'*',a,b:power()};return a;}
+  function unary(){const t=pk();if(isOp(t,'-')){p++;return{k:'neg',a:unary()};}if(isOp(t,'+')){p++;return unary();}return power();}
+  function power(){const b=postfix();if(isOp(pk(),'^')){p++;return{k:'bin',op:'^',a:b,b:unary()};}return b;}
+  function postfix(){let a=primary();while(pk()&&pk().t==='post')a={k:'post',op:T[p++].v,a};return a;}
+  function close(){const t=pk();if(t&&t.t===')'){p++;return;}if(!t)return;throw SE();}
+  function call(n){
+    let pw=null,inv=false;const t=pk();
+    if(t&&t.t==='post'&&(t.v==='²'||t.v==='³')){p++;pw={k:'num',v:t.v==='²'?2:3};}
+    else if(t&&t.t==='post'&&t.v==='⁻¹'){p++;inv=true;}
+    else if(isOp(t,'^')){p++;let e;if(isOp(pk(),'-')){p++;e={k:'neg',a:postfix()};}else e=postfix();
+      if(e.k==='neg'&&e.a.k==='num'&&e.a.v===1)inv=true;else pw=e;}
+    let f=ALIAS[n]||n;if(inv){f=INV[f];if(!f)throw SE();}
+    let args;
+    if(pk()&&pk().t==='('){p++;if(pk()&&pk().t===')'){p++;args=[];}else{args=list();close();}}
+    else if(f==='rand')args=[];
+    else if(f==='sqrt'||f==='cbrt')args=[isOp(pk(),'-')?(p++,{k:'neg',a:postfix()}):postfix()];
+    else args=[imp(true)];
+    let node={k:'call',f,args};
+    if(pw)node={k:'bin',op:'^',a:node,b:pw};
+    return node;
+  }
+  function ucall(n){let pr=0;while(pk()&&pk().t==='prime'){p++;pr++;}
+    if(!pk()||pk().t!=='(')throw SE();p++;const args=list();close();return{k:'ucall',f:n,args,pr};}
+  function primary(){
+    const t=T[p++];if(!t)throw SE();
+    if(t.t==='num')return{k:'num',v:t.v};
+    if(t.t==='('){const it=list();close();return it.length===1?it[0]:{k:'tuple',items:it};}
+    if(t.t==='|'){abs++;const e=expr();abs--;if(pk()&&pk().t==='|')p++;else if(pk())throw SE();return{k:'call',f:'abs',args:[e]};}
+    if(t.t==='id'){
+      const n=t.v;
+      if(n==='pi')return{k:'num',v:Math.PI};
+      if(n==='tau')return{k:'num',v:2*Math.PI};
+      if(n==='e')return{k:'num',v:Math.E};
+      if(isFn(n))return call(n);
+      if(uf.has(n)&&pk()&&(pk().t==='('||pk().t==='prime'))return ucall(n);
+      if(n==='nCr'||n==='nPr'){if(pk()&&pk().t==='('){p++;const it=list();close();if(it.length!==2)throw SE();return{k:'bin',op:n,a:it[0],b:it[1]};}throw SE();}
+      return{k:'var',n};
+    }
+    throw SE();
+  }
+  if(!T.length)throw SE();
+  const items=list();if(p<T.length)throw SE();return items;
+}
+function parseFull(src,opt={}){
+  const T=tokenize(src);const parts=[],rels=[];let d=0,cur=[];
+  for(const t of T){if(t.t==='('||t.t==='{')d++;else if(t.t===')'||t.t==='}')d--;
+    if(t.t==='rel'&&d<=0){parts.push(cur);rels.push(t.v);cur=[];}else cur.push(t);}
+  parts.push(cur);
+  return{parts:parts.map(x=>parseTokens(x,opt)),rels};
+}
+function freeVars(n,bound,out,dum){
+  out=out||new Set();
+  switch(n.k){
+    case 'var':if(!bound.has(n.n))out.add(n.n);break;
+    case 'neg':case 'post':freeVars(n.a,bound,out,dum);break;
+    case 'bin':freeVars(n.a,bound,out,dum);freeVars(n.b,bound,out,dum);break;
+    case 'tuple':n.items.forEach(x=>freeVars(x,bound,out,dum));break;
+    case 'call':case 'ucall':n.args.forEach((x,i)=>{if(i===0&&n.k==='call'&&DUMMYF.has(n.f)&&dum){const b=new Set(bound);b.add(dum[n.f]);freeVars(x,b,out,dum);}else freeVars(x,bound,out,dum);});break;
+  }
+  return out;
+}
+
+function toFrac(v,maxD){if(!isFinite(v))return null;const sg=v<0?-1:1,x=Math.abs(v);let h0=0,h1=1,k0=1,k1=0,b=x;
+  for(let i=0;i<64;i++){const ai=Math.floor(b);const h2=ai*h1+h0,k2=ai*k1+k0;if(k2>maxD)break;h0=h1;h1=h2;k0=k1;k1=k2;
+    if(Math.abs(x-h1/k1)<=1e-12*Math.max(1,x))return{n:sg*h1,d:k1};const r=b-ai;if(r<1e-12)break;b=1/r;}
+  return null;}
+const gcd2=(a,b)=>{if(!Number.isInteger(a)||!Number.isInteger(b))return NaN;a=Math.abs(a);b=Math.abs(b);while(b){[a,b]=[b,a%b];}return a;};
+function pw(a,b){if(a<0&&!Number.isInteger(b)){const f=toFrac(b,99);if(f&&f.d%2===1)return(f.n%2===0?1:-1)*Math.pow(-a,b);return NaN;}return Math.pow(a,b);}
+const LG=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+function gamma(z){if(z<0.5)return Math.PI/(Math.sin(Math.PI*z)*gamma(1-z));z-=1;let x=LG[0];for(let i=1;i<9;i++)x+=LG[i]/(z+i);const t=z+7.5;return Math.sqrt(2*Math.PI)*Math.pow(t,z+0.5)*Math.exp(-t)*x;}
+function fact(n,gm){if(Number.isInteger(n)&&n>=0){if(n>170)return Infinity;let r=1;for(let i=2;i<=n;i++)r*=i;return r;}return gm?gamma(n+1):NaN;}
+function nCr(n,r){if(!Number.isInteger(n)||!Number.isInteger(r)||r<0||n<0||r>n)return NaN;r=Math.min(r,n-r);let v=1;for(let i=1;i<=r;i++)v=v*(n-r+i)/i;return v<9e15?Math.round(v):v;}
+function nPr(n,r){if(!Number.isInteger(n)||!Number.isInteger(r)||r<0||n<0||r>n)return NaN;let v=1;for(let i=0;i<r;i++)v*=n-i;return v;}
+const XK=[0.991455371120812639,0.949107912342758525,0.864864423359769073,0.741531185599394440,0.586087235467691130,0.405845151377397167,0.207784955007898468,0];
+const WK=[0.022935322010529225,0.063092092629978553,0.104790010322250184,0.140653259715525919,0.169004726639267903,0.190350578064785410,0.204432940075298892,0.209482141084727828];
+const WG=[0.129484966168869693,0.279705391489276668,0.381830050505118945,0.417959183673469388];
+function gk(f,a,b){const c=(a+b)/2,h=(b-a)/2,fc=f(c);let k=fc*WK[7],g=fc*WG[3];
+  for(let j=0;j<7;j++){const dx=h*XK[j],v=f(c-dx)+f(c+dx);k+=WK[j]*v;if(j%2===1)g+=WG[(j-1)/2]*v;}
+  return[k*h,Math.abs((k-g)*h)];}
+function integrate(f,a,b){if(a===b)return 0;if(!isFinite(a)||!isFinite(b))return NaN;
+  let total=0,n=0;const st=[[a,b,0]];
+  while(st.length){const [x,y,d]=st.pop();const [v,e]=gk(f,x,y);n++;if(!isFinite(v))return NaN;
+    if(e<=Math.max(1e-11*Math.abs(v),1e-14*Math.abs(y-x))||d>=40||n>3000)total+=v;else{const m=(x+y)/2;st.push([x,m,d+1],[m,y,d+1]);}}
+  return total;}
+function deriv(f,x){const h=1e-3*Math.max(1,Math.abs(x));return(f(x-2*h)-8*f(x-h)+8*f(x+h)-f(x+2*h))/(12*h);}
+function bisect(F,a,b){let fa=F(a);for(let i=0;i<200;i++){const m=(a+b)/2,fm=F(m);if(!isFinite(fm))return NaN;if(fm===0)return m;if((fm>0)===(fa>0)){a=m;fa=fm;}else b=m;if(b-a<=1e-15*Math.max(1,Math.abs(a)))break;}return(a+b)/2;}
+function solveRoot(F,x0){
+  if(!isFinite(x0))x0=0;let x=x0;
+  for(let i=0;i<80;i++){const fx=F(x);if(!isFinite(fx))break;if(fx===0)return x;const h=1e-7*Math.max(1,Math.abs(x));const d=(F(x+h)-F(x-h))/(2*h);if(d===0&&i<3){x+=0.1*Math.max(1,Math.abs(x));continue;}if(!isFinite(d)||d===0)break;const nx=x-fx/d;if(!isFinite(nx))break;const done=Math.abs(nx-x)<=1e-15*Math.max(1,Math.abs(x));x=nx;if(done)break;}
+  const fx=F(x);if(isFinite(fx)&&Math.abs(fx)<1e-9)return x;
+  for(let r=1;r<=1e7;r*=4){const n=80;let pa=x0-r,fa=F(pa);for(let i=1;i<=n;i++){const pb=x0-r+2*r*i/n,fb=F(pb);if(isFinite(fa)&&isFinite(fb)&&(fa===0||(fa>0)!==(fb>0))){const z=fa===0?pa:bisect(F,pa,pb);const fz=F(z);if(isFinite(fz)&&Math.abs(fz)<1e-7)return z;}pa=pb;fa=fb;}}
+  return NaN;}
+
+let REC=0;
+function compile(n,cx){
+  switch(n.k){
+    case 'num':{const v=n.v;return()=>v;}
+    case 'var':{const nm=n.n;if(cx.bound.has(nm))return s=>s[nm];const env=cx.env;return()=>{const v=env[nm];return v===undefined?NaN:v;};}
+    case 'neg':{const a=compile(n.a,cx);return s=>-a(s);}
+    case 'bin':{const a=compile(n.a,cx),b=compile(n.b,cx);
+      switch(n.op){case '+':return s=>a(s)+b(s);case '-':return s=>a(s)-b(s);case '*':return s=>a(s)*b(s);
+        case '/':return s=>{const d=b(s);return d===0?NaN:a(s)/d;};case '^':return s=>pw(a(s),b(s));
+        case 'nCr':return s=>nCr(a(s),b(s));case 'nPr':return s=>nPr(a(s),b(s));}
+      throw SE();}
+    case 'post':{const a=compile(n.a,cx);
+      switch(n.op){case '²':return s=>{const v=a(s);return v*v;};case '³':return s=>{const v=a(s);return v*v*v;};
+        case '⁻¹':return s=>{const v=a(s);return v===0?NaN:1/v;};case '!':{const g=cx.gamma;return s=>fact(a(s),g);}
+        case '%':return s=>a(s)/100;case '°':{const k=(Math.PI/180)/cx.ang;return s=>a(s)*k;}}
+      throw SE();}
+    case 'call':return compileCall(n,cx);
+    case 'ucall':{const args=n.args.map(x=>compile(x,cx)),nm=n.f,pr=n.pr,U=cx.uf;
+      return s=>{const F=U[nm];if(!F||!F.fn||args.length!==F.params.length||REC>60)return NaN;const vals=args.map(g=>g(s));REC++;
+        try{const sc={};F.params.forEach((q,i)=>sc[q]=vals[i]);if(!pr)return F.fn(sc);const q=F.params[0];const g=t=>{sc[q]=t;return F.fn(sc);};return pr===1?deriv(g,vals[0]):deriv(t=>deriv(g,t),vals[0]);}
+        finally{REC--;}};}
+  }
+  throw SE();
+}
+function compileCall(n,cx){
+  const f=n.f;
+  if(DUMMYF.has(f)){
+    const d=cx.dummy[f],b=new Set(cx.bound);b.add(d);
+    const body=compile(n.args[0],Object.assign({},cx,{bound:b})),rest=n.args.slice(1).map(x=>compile(x,cx));
+    const sub=s=>t=>{const o=s[d];s[d]=t;const v=body(s);s[d]=o;return v;};
+    if(f==='int'){if(rest.length!==2)throw SE();return s=>integrate(sub(s),rest[0](s),rest[1](s));}
+    if(f==='diff'){if(rest.length!==1)throw SE();return s=>deriv(sub(s),rest[0](s));}
+    if(rest.length!==2)throw SE();
+    return s=>{let A=rest[0](s),B=rest[1](s);if(!isFinite(A)||!isFinite(B))return NaN;A=Math.round(A);B=Math.round(B);if(B-A>1e6)return NaN;const g=sub(s);let acc=f==='sum'?0:1;for(let k=A;k<=B;k++){const v=g(k);acc=f==='sum'?acc+v:acc*v;}return acc;};
+  }
+  const a=n.args.map(x=>compile(x,cx)),A=a[0],B=a[1],ar=a.length;
+  const need=k=>{if(ar!==k)throw SE();};
+  const ang=cx.ang,snap=cx.snap,S=v=>snap&&Math.abs(v)<1e-14?0:v;
+  switch(f){
+    case 'sin':need(1);return s=>S(Math.sin(A(s)*ang));
+    case 'cos':need(1);return s=>S(Math.cos(A(s)*ang));
+    case 'tan':need(1);return s=>{const x=A(s)*ang;if(snap&&Math.abs(Math.cos(x))<1e-14)return NaN;return S(Math.tan(x));};
+    case 'sec':need(1);return s=>{const c=S(Math.cos(A(s)*ang));return c===0?NaN:1/c;};
+    case 'csc':need(1);return s=>{const c=S(Math.sin(A(s)*ang));return c===0?NaN:1/c;};
+    case 'cot':need(1);return s=>{const x=A(s)*ang,c=S(Math.sin(x));return c===0?NaN:S(Math.cos(x))/c;};
+    case 'asin':need(1);return s=>Math.asin(A(s))/ang;
+    case 'acos':need(1);return s=>Math.acos(A(s))/ang;
+    case 'atan':if(ar===2)return s=>Math.atan2(A(s),B(s))/ang;need(1);return s=>Math.atan(A(s))/ang;
+    case 'sinh':need(1);return s=>Math.sinh(A(s));
+    case 'cosh':need(1);return s=>Math.cosh(A(s));
+    case 'tanh':need(1);return s=>Math.tanh(A(s));
+    case 'asinh':need(1);return s=>Math.asinh(A(s));
+    case 'acosh':need(1);return s=>Math.acosh(A(s));
+    case 'atanh':need(1);return s=>Math.atanh(A(s));
+    case 'sqrt':need(1);return s=>{const v=A(s);return v<0?NaN:Math.sqrt(v);};
+    case 'cbrt':need(1);return s=>Math.cbrt(A(s));
+    case 'root':need(2);return s=>{const k=A(s),x=B(s);if(k===0)return NaN;if(x<0)return Number.isInteger(k)&&Math.abs(k)%2===1?-Math.pow(-x,1/k):NaN;return Math.pow(x,1/k);};
+    case 'abs':need(1);return s=>Math.abs(A(s));
+    case 'exp':need(1);return s=>Math.exp(A(s));
+    case 'ln':need(1);return s=>{const v=A(s);return v<=0?NaN:Math.log(v);};
+    case 'log':if(ar===1)return s=>{const v=A(s);return v<=0?NaN:Math.log10(v);};need(2);
+      return s=>{const b=A(s),v=B(s);if(b<=0||b===1||v<=0)return NaN;const r=Math.log(v)/Math.log(b),rr=Math.round(r);return Math.abs(r-rr)<1e-12?rr:r;};
+    case 'floor':need(1);return s=>Math.floor(A(s));
+    case 'ceil':need(1);return s=>Math.ceil(A(s));
+    case 'round':if(ar===2)return s=>{const k=Math.pow(10,B(s));return Math.round(A(s)*k)/k;};need(1);return s=>Math.round(A(s));
+    case 'sign':need(1);return s=>Math.sign(A(s));
+    case 'min':if(!ar)throw SE();return s=>Math.min(...a.map(g=>g(s)));
+    case 'max':if(!ar)throw SE();return s=>Math.max(...a.map(g=>g(s)));
+    case 'mod':need(2);return s=>{const x=A(s),m=B(s);if(m===0)return NaN;return((x%m)+m)%m;};
+    case 'gcd':need(2);return s=>gcd2(A(s),B(s));
+    case 'lcm':need(2);return s=>{const x=A(s),y=B(s),g=gcd2(x,y);return g?Math.abs(x*y)/g:NaN;};
+    case 'rand':return()=>snap?Math.floor(Math.random()*1000)/1000:Math.random();
+  }
+  throw SE();
+}
+const strip=s=>s.includes('.')&&!/e/i.test(s)?s.replace(/\.?0+$/,''):s;
+function plain(v,sig){if(v===0)return'0';const e=Math.floor(Math.log10(Math.abs(v)));return strip(v.toFixed(Math.min(Math.max(0,sig-1-e),20)));}
+function sciParts(v,sig){const [m,e]=v.toExponential(sig-1).split('e');return{m:strip(m),e:parseInt(e,10)};}
+/*ENGINE-END*/
+
+/* ---------------- calculator ---------------- */
+const tk=(d,p,o)=>Object.assign({d,p},o||{});
+const V=n=>tk(n,n,{v:n});
+const TK={add:tk('+','+',{c:1}),sub:tk('−','-',{c:1}),mul:tk('×','*',{c:1}),div:tk('÷','/',{c:1}),
+  sq:tk('²','²',{c:1}),cube:tk('³','³',{c:1}),inv:tk('⁻¹','⁻¹',{c:1}),fact:tk('!','!',{c:1}),pct:tk('%','%',{c:1}),
+  npr:tk('P',' nPr ',{c:1}),ncr:tk('C',' nCr ',{c:1}),neg:tk('-','-'),lp:tk('(','('),rp:tk(')',')'),comma:tk(',',','),dot:tk('.','.'),
+  exp:tk('ᴇ','ᴇ'),pi:tk('π','pi'),e:tk('e','e'),ans:tk('Ans','Ans'),ran:tk('Ran#','Ran#'),deg:tk('°','°'),eqs:tk('=','='),
+  log:tk('log(','log('),logab:tk('logₐ(','log('),ten:tk('10',' 10'),ln:tk('ln(','ln('),int:tk('∫(','int('),dif:tk('d/dx(','diff('),sig:tk('Σ(','sum('),abs:tk('Abs(','abs(')};
+const VK={neg:'A',dms:'B',hyp:'C',sin:'D',cos:'E',tan:'F',rp:'X',sd:'Y',mp:'M'};
+const nb=()=>({t:[],path:[],i:0});
+const C={mb:nb(),pb:nb(),sh:0,al:0,hyp:0,st:'edit',res:null,form:'auto',eng:null,ans:0,pre:0,
+  vars:{A:0,B:0,C:0,D:0,E:0,F:0,X:0,Y:0,M:0},ang:'D',norm:1,math:1,hist:[],hi:-1,err:'',pr:null,back:'edit'};
+const clone=r=>JSON.parse(JSON.stringify(r));
+function rowAt(b){let r=b.t;for(const [ni,si] of b.path)r=r[ni].s[si];return r;}
+function parentRow(b){let r=b.t;for(let k=0;k<b.path.length-1;k++){const [ni,si]=b.path[k];r=r[ni].s[si];}return r;}
+function ser(row,mp){return row.map(it=>{if(!it.tp)return mp?mp(it):it.p;const s=it.s.map(r=>ser(r,mp));
+  switch(it.tp){case 'frac':return `((${s[0]})/(${s[1]}))`;case 'sqrt':return `sqrt(${s[0]})`;case 'pow':return `^(${s[0]})`;case 'root':return `root(${s[0]},${s[1]})`;}return '';}).join('');}
+const srcOf=t=>ser(t);
+function walk(row,fn){for(const it of row){if(it.tp)it.s.forEach(r=>walk(r,fn));else fn(it);}}
+function varsOf(row){const s=[];walk(row,it=>{if(it.v&&!s.includes(it.v))s.push(it.v);});return s;}
+function cctx(){return{bound:new Set(),env:Object.assign({},C.vars,{Ans:C.ans,PreAns:C.pre}),ang:C.ang==='D'?Math.PI/180:C.ang==='R'?1:Math.PI/200,snap:true,gamma:false,dummy:{int:'X',diff:'X',sum:'X',prod:'X'},uf:{}};}
+function cEval(t){let f;try{const P=parseFull(srcOf(t));if(P.rels.length||P.parts[0].length!==1||P.parts[0][0].k==='tuple')throw SE();f=compile(P.parts[0][0],cctx());}catch(e){throw new Error('Syntax ERROR');}
+  const v=f({});if(typeof v!=='number'||!isFinite(v)||Math.abs(v)>=1e100)throw new Error('Math ERROR');return v===0?0:v;}
+function act(){return C.st==='prompt'?C.pb:C.st==='edit'?C.mb:null;}
+function startNew(cont){const b=C.mb;b.path=[];if(C.st==='result'&&cont){b.t=[TK.ans];b.i=1;}else{b.t=[];b.i=0;}C.st='edit';C.res=null;C.eng=null;}
+function ins(tok){let b=act();if(!b){startNew(!!tok.c);b=C.mb;}C.hi=-1;rowAt(b).splice(b.i,0,tok);b.i++;}
+const OPND=new Set(['²','³','⁻¹','!','%','°','Ans','pi','e',' 10','ᴇ','.']);
+function capture(r,i){let j=i;
+  while(j>0){const it=r[j-1];
+    if(it.tp){j--;continue;}
+    if(it.p===')'){let d=0,k=j-1;for(;k>=0;k--){const q=r[k];if(q.tp)continue;if(q.p===')')d++;else if(q.p.endsWith('(')){d--;if(d===0)break;}}if(k<0)break;j=k;continue;}
+    if(/^\d$/.test(it.p)||it.v||OPND.has(it.p)){j--;continue;}
+    if(it.p==='-'&&j>1&&r[j-2].p==='ᴇ'){j--;continue;}
+    break;}
+  return j;}
+function insT(tp,opt){opt=opt||{};let b=act();if(!b){startNew(tp==='frac'||(tp==='pow'&&!opt.pre));b=C.mb;}C.hi=-1;
+  const r=rowAt(b);for(const t of opt.pre||[]){r.splice(b.i,0,t);b.i++;}
+  const node={tp,s:tp==='frac'||tp==='root'?[[],[]]:[[]]};let enter=0;
+  if(tp==='frac'){const j=capture(r,b.i);if(j<b.i){node.s[0]=r.splice(j,b.i-j);b.i=j;enter=1;}}
+  if(tp==='root'&&opt.idx){node.s[0]=opt.idx;enter=1;}
+  r.splice(b.i,0,node);b.path.push([b.i,enter]);b.i=0;}
+function del(){if(C.st==='result'||C.st==='error'){C.st='edit';C.res=null;C.mb.path=[];C.mb.i=C.mb.t.length;}
+  const b=act();if(!b)return;const r=rowAt(b);
+  if(b.i>0){const it=r[b.i-1];if(it.tp&&it.s.some(x=>x.length)){const L=it.s.length-1;b.path.push([b.i-1,L]);b.i=it.s[L].length;return;}r.splice(b.i-1,1);b.i--;return;}
+  if(b.path.length){const [ni,si]=b.path[b.path.length-1],pr=parentRow(b),node=pr[ni];b.path.pop();b.i=ni;
+    if(node.s.every(x=>!x.length)){pr.splice(ni,1);return;}
+    if(node.tp==='frac'){const flat=[...node.s[0],...(node.s[1].length?[TK.div,...node.s[1]]:[])];pr.splice(ni,1,...flat);b.i=ni+(si===1?node.s[0].length:0);}
+    else if(node.tp==='sqrt'){pr.splice(ni,1,...node.s[0]);}
+    else if(node.tp==='root'){pr.splice(ni,1,...node.s[1]);}}}
+function move(d){
+  if(C.st==='result'||C.st==='error'){C.st='edit';C.res=null;C.mb.path=[];C.mb.i=d==='left'?C.mb.t.length:0;return;}
+  const b=act();if(!b)return;const r=rowAt(b),top=b.path[b.path.length-1];
+  if(d==='right'){
+    if(b.i<r.length){const it=r[b.i];if(it.tp){b.path.push([b.i,0]);b.i=0;}else b.i++;return;}
+    if(top){const node=parentRow(b)[top[0]];if(top[1]+1<node.s.length){b.path[b.path.length-1]=[top[0],top[1]+1];b.i=0;}else{b.path.pop();b.i=top[0]+1;}return;}
+    b.i=0;return;}
+  if(b.i>0){const it=r[b.i-1];if(it.tp){const L=it.s.length-1;b.path.push([b.i-1,L]);b.i=it.s[L].length;}else b.i--;return;}
+  if(top){const node=parentRow(b)[top[0]];if(top[1]>0){b.path[b.path.length-1]=[top[0],top[1]-1];b.i=node.s[top[1]-1].length;}else{b.path.pop();b.i=top[0];}return;}
+  b.i=r.length;}
+function vmove(d){const b=act();if(!b||!b.path.length)return false;
+  for(let k=b.path.length-1;k>=0;k--){let r=b.t;for(let q=0;q<k;q++){const [ni,si]=b.path[q];r=r[ni].s[si];}const [ni,si]=b.path[k],node=r[ni];
+    if(node.tp==='frac'&&((d>0&&si===0)||(d<0&&si===1))){b.path=b.path.slice(0,k);b.path.push([ni,si+d]);b.i=node.s[si+d].length;return true;}}
+  return false;}
+function ac(){if(C.st==='prompt'){C.st='edit';C.pr=null;return;}C.mb=nb();C.st='edit';C.res=null;C.eng=null;C.hi=-1;}
+function setResult(v,s,extra){C.res=Object.assign({v,s},extra||{});C.form='auto';C.eng=null;C.st='result';}
+function equals(force){const b=C.mb;if(!b.t.length)return;
+  try{const v=cEval(b.t);C.pre=C.ans;C.ans=v;setResult(v,srcOf(b.t));if(force)C.form='dec';
+    const last=C.hist[C.hist.length-1];if(!last||srcOf(last.t)!==srcOf(b.t)||last.v!==v)C.hist.push({t:clone(b.t),v});if(C.hist.length>40)C.hist.shift();C.hi=-1;save();}
+  catch(e){C.st='error';C.err=e.message;}}
+function loadRow(t){C.mb={t:clone(t),path:[],i:t.length};}
+function replay(d){if(!C.hist.length)return;let i=(C.hi<0?C.hist.length:C.hi)+d;if(i<0)i=0;if(i>=C.hist.length)return;C.hi=i;const h=C.hist[i];loadRow(h.t);setResult(h.v,srcOf(h.t));}
+function exactShown(){if(!C.res||C.res.lab||C.eng!==null)return false;const want=C.form==='exact'||(C.form==='auto'&&C.math);return want&&!!exactForm(C.res.v,C.res.s||'');}
+function sd(){if(C.st==='edit'){if(!C.mb.t.length)return;equals();if(C.st!=='result')return;}if(C.st!=='result'||!C.res||C.res.lab)return;const was=exactShown();C.eng=null;C.form=was?'dec':'exact';}
+function engStep(dir){if(C.st==='edit'){if(!C.mb.t.length)return;equals();}if(C.st!=='result'||!C.res)return;const v=C.res.v;
+  if(v===0){C.eng=0;return;}const e3=Math.floor(Math.floor(Math.log10(Math.abs(v)))/3)*3;
+  if(C.eng===null)C.eng=dir<0?e3:e3+3;else C.eng+=dir<0?-3:3;C.eng=Math.max(e3-12,Math.min(e3+12,C.eng));}
+function memAdd(sign){let v;if(C.st==='result'&&C.res)v=C.res.v;else{if(!C.mb.t.length)return;try{v=cEval(C.mb.t);}catch(e){C.st='error';C.err=e.message;return;}C.pre=C.ans;C.ans=v;}
+  C.vars.M+=sign*v;setResult(v,srcOf(C.mb.t),{tag:sign>0?'M+':'M−'});save();}
+function sto(name){let v;if(C.back==='result'&&C.res)v=C.res.v;else if(C.mb.t.length){try{v=cEval(C.mb.t);}catch(e){C.st='error';C.err=e.message;return;}}else v=C.ans;
+  C.vars[name]=v;C.pre=C.ans;C.ans=v;setResult(v,srcOf(C.mb.t),{tag:'→'+name});save();}
+function rcl(name){const v=C.vars[name];C.mb={t:[V(name)],path:[],i:1};C.pre=C.ans;C.ans=v;setResult(v,name,{tag:name+'='});}
+function startCalc(){const b=C.mb;if(!b.t.length||C.st==='error')return;const vars=varsOf(b.t);
+  if(!vars.length){equals();return;}C.pr={vars,i:0};C.pb=nb();C.st='prompt';}
+function promptOk(){const name=C.pr.vars[C.pr.i];if(C.pb.t.length){try{C.vars[name]=cEval(C.pb.t);}catch(e){C.st='error';C.err=e.message;C.pr=null;return;}}
+  C.pr.i++;C.pb=nb();if(C.pr.i>=C.pr.vars.length){C.st='edit';C.pr=null;equals();}}
+function solve(){const b=C.mb;if(!b.t.length)return;const vars=varsOf(b.t),tg=vars.includes('X')?'X':vars[0];
+  if(!tg){C.st='error';C.err="Can't Solve";return;}
+  let L,R;try{const P=parseFull(srcOf(b.t));if(P.rels.length>1||P.parts.some(it=>it.length!==1)||(P.rels.length&&P.rels[0]!=='='))throw SE();
+    const cx=cctx();cx.bound=new Set([tg]);L=compile(P.parts[0][0],cx);R=P.rels.length?compile(P.parts[1][0],cx):()=>0;}catch(e){C.st='error';C.err='Syntax ERROR';return;}
+  const F=x=>{const s={[tg]:x};return L(s)-R(s);},x=solveRoot(F,C.vars[tg]);
+  if(!isFinite(x)){C.st='error';C.err="Can't Solve";return;}
+  C.vars[tg]=x;setResult(x,'',{tag:tg+'=',lab:1,note:'L−R='+minus(fmtShort(F(x)))});C.form='dec';save();}
+function menuPick(id){const m={'1':()=>C.ang='D','2':()=>C.ang='R','3':()=>C.ang='G','4':()=>C.norm=1,'5':()=>C.norm=2,'6':()=>C.math=1,'7':()=>C.math=0,
+  '8':()=>{for(const k in C.vars)C.vars[k]=0;C.ans=0;C.pre=0;C.hist=[];}};
+  if(m[id]){m[id]();C.st='edit';C.res=null;save();}else if(id==='ac'||id==='mode'||id==='on')C.st='edit';}
+
+function press(id){
+  const L=C.sh?'s':C.al?'a':'m';
+  if(id!=='shift'&&id!=='alpha'){C.sh=0;C.al=0;}
+  if(C.st==='off'){if(id==='on'||id==='ac'){C.st='edit';ac();}draw();return;}
+  if(C.st==='menu'){menuPick(id);draw();return;}
+  if(C.st==='sto'||C.st==='rcl'){const v=VK[id];if(v)(C.st==='sto'?sto:rcl)(v);else C.st=C.back;draw();return;}
+  if(C.st==='prompt'&&['calc','mode','rcl','mp','sd','eng'].includes(id)){draw();return;}
+  const wasHyp=C.hyp;if(id!=='hyp'&&id!=='shift'&&id!=='alpha')C.hyp=0;
+  switch(id){
+    case 'shift':C.sh=L==='s'?0:1;C.al=0;break;
+    case 'alpha':C.al=L==='a'?0:1;C.sh=0;break;
+    case 'ac':if(L==='s')C.st='off';else ac();break;
+    case 'on':ac();break;
+    case 'del':del();break;
+    case 'left':case 'right':move(id);break;
+    case 'up':case 'down':if(!((C.st==='edit'||C.st==='prompt')&&vmove(id==='down'?1:-1))&&C.st!=='prompt')replay(id==='up'?-1:1);break;
+    case 'eq':if(C.st==='prompt')promptOk();else equals(L==='s');break;
+    case 'mode':C.st='menu';break;
+    case 'calc':if(L==='s')solve();else if(L==='a')ins(TK.eqs);else startCalc();break;
+    case 'sd':if(L==='a')ins(V('Y'));else sd();break;
+    case 'mp':if(L==='a')ins(V('M'));else memAdd(L==='s'?-1:1);break;
+    case 'rcl':C.back=C.st;C.st=L==='s'?'sto':'rcl';break;
+    case 'eng':engStep(L==='s'?1:-1);break;
+    case 'hyp':if(L==='a')ins(V('C'));else if(L==='s')ins(TK.abs);else C.hyp=wasHyp?0:1;break;
+    case 'sin':case 'cos':case 'tan':if(L==='a')ins(V(VK[id]));else{const h=wasHyp?'h':'';ins(L==='s'?tk(id+h+'⁻¹(','a'+id+h+'('):tk(id+h+'(',id+h+'('));}break;
+    case 'neg':ins(L==='a'?V('A'):TK.neg);break;
+    case 'dms':ins(L==='a'?V('B'):TK.deg);break;
+    case 'rp':ins(L==='a'?V('X'):L==='s'?TK.comma:TK.rp);break;
+    case 'lp':ins(L==='s'?TK.pct:TK.lp);break;
+    case 'frac':insT('frac');break;
+    case 'sqrt':if(L==='s')insT('root',{idx:[tk('3','3')]});else insT('sqrt');break;
+    case 'sq':ins(L==='s'?TK.cube:TK.sq);break;
+    case 'pow':if(L==='s')insT('root');else insT('pow');break;
+    case 'log':if(L==='s')insT('pow',{pre:[TK.ten]});else ins(TK.log);break;
+    case 'ln':if(L==='s')insT('pow',{pre:[TK.e]});else ins(TK.ln);break;
+    case 'inv':ins(L==='s'?TK.fact:TK.inv);break;
+    case 'logab':ins(L==='s'?TK.sig:TK.logab);break;
+    case 'int':ins(L==='s'?TK.dif:TK.int);break;
+    case 'mul':ins(L==='s'?TK.npr:TK.mul);break;
+    case 'div':ins(L==='s'?TK.ncr:TK.div);break;
+    case 'add':ins(TK.add);break;
+    case 'sub':ins(TK.sub);break;
+    case 'dot':ins(L==='s'?TK.ran:TK.dot);break;
+    case 'exp':ins(L==='s'?TK.pi:L==='a'?TK.e:TK.exp);break;
+    case 'ans':ins(TK.ans);break;
+    default:if(/^\d$/.test(id))ins(tk(id,id));
+  }
+  draw();
+}
+
+const fmtShort=v=>{if(!isFinite(v))return'—';const a=Math.abs(v);if(a!==0&&(a>=1e10||a<1e-4)){const p=sciParts(v,6);return p.m+'×10'+sup(p.e);}return plain(v,8);};
+function fracHTML(sg,num,den){return `${sg}<span class="fr"><span>${num}</span><span>${den}</span></span>`;}
+function exactForm(v,s){
+  if(!isFinite(v))return null;
+  if(Number.isInteger(parseFloat(v.toPrecision(12))))return null;
+  const sg=v<0?'−':'';
+  const f=toFrac(v,9999);if(f&&Math.abs(f.n)<1e10)return fracHTML(sg,Math.abs(f.n),f.d);
+  if(/pi|asin|acos|atan/.test(s)){const g=toFrac(v/Math.PI,999);if(g&&Math.abs(g.n)<=999){const n=Math.abs(g.n),num=(n===1?'':n)+'π';return g.d===1?sg+num:fracHTML(sg,num,g.d);}}
+  if(/sqrt|sin|cos|tan|root|\^/.test(s)){const q=toFrac(v*v,999);if(q&&q.n<=99999&&q.n>0){let rad=q.n*q.d,a=1;for(let k=2;k*k<=rad;k++)while(rad%(k*k)===0){rad/=k*k;a*=k;}
+    let d=q.d;const g=gcd2(a,d);a/=g;d/=g;if(rad>1&&Math.abs(a*Math.sqrt(rad)/d-Math.abs(v))<1e-10*Math.abs(v)){const num=(a===1?'':a)+`<span class="rad">√<span>${rad}</span></span>`;return d===1?sg+num:fracHTML(sg,num,d);}}}
+  return null;}
+function decHTML(v){const a=Math.abs(v),lo=C.norm===1?1e-2:1e-9;
+  if(a!==0&&(a>=1e10||a<lo)){const p=sciParts(v,10);return `${minus(p.m)}<span class="x10">×10</span><sup>${minus(p.e)}</sup>`;}
+  return minus(plain(v,10));}
+const PFX={'12':'T','9':'G','6':'M','3':'k','0':'','-3':'m','-6':'µ','-9':'n','-12':'p','-15':'f'};
+function resultHTML(){const r=C.res,v=r.v;let h=r.tag?`<span class="tg">${esc(r.tag)}</span>`:'';
+  if(C.eng!==null){const m=v/Math.pow(10,C.eng);const ms=Math.abs(m)>=1e10?sciParts(m,10).m:plain(m,10);const pf=PFX[String(C.eng)];
+    return (pf?`<span class="pf">${pf}</span>`:'')+h+`${minus(ms)}<span class="x10">×10</span><sup>${minus(C.eng)}</sup>`;}
+  if(!r.lab&&(C.form==='exact'||(C.form==='auto'&&C.math))){const ex=exactForm(v,r.s||'');if(ex)return h+ex;}
+  return h+decHTML(v);}
+const CUR='<i class="cur"></i>';
+function rowHTML(row,cp,ci,path){
+  const here=!!cp&&cp.length===path.length&&cp.every((x,k)=>x[0]===path[k][0]&&x[1]===path[k][1]);let h='';
+  row.forEach((it,i)=>{if(here&&ci===i)h+=CUR;
+    if(!it.tp){h+=esc(it.d);return;}
+    const sl=k=>{const r=it.s[k],inner=rowHTML(r,cp,ci,path.concat([[i,k]]));return r.length?inner:`<span class="bx">${inner}</span>`;};
+    if(it.tp==='frac')h+=`<span class="nf"><span>${sl(0)}</span><span>${sl(1)}</span></span>`;
+    else if(it.tp==='sqrt')h+=`<span class="nr">√<span>${sl(0)}</span></span>`;
+    else if(it.tp==='pow')h+=`<sup class="np">${sl(0)}</sup>`;
+    else if(it.tp==='root')h+=`<sup class="np">${sl(0)}</sup><span class="nr">√<span>${sl(1)}</span></span>`;});
+  if(here&&ci===row.length)h+=CUR;return h;}
+const MENU=[['1','Deg',()=>C.ang==='D'],['2','Rad',()=>C.ang==='R'],['3','Gra',()=>C.ang==='G'],['4','Norm1',()=>C.norm===1],['5','Norm2',()=>C.norm===2],['6','MthIO',()=>C.math===1],['7','LineIO',()=>C.math===0],['8','Clear mem',()=>false]];
+function fit(el,max,min){el.style.fontSize=max+'px';for(let fs=max;el.scrollWidth>el.clientWidth+1&&fs>min;fs-=2)el.style.fontSize=(fs-2)+'px';}
+function keepCursor(inl){const cur=$('.cur',inl);if(!cur)return;const ir=inl.getBoundingClientRect(),cr=cur.getBoundingClientRect(),x=cr.left-ir.left+inl.scrollLeft;
+  if(x<inl.scrollLeft+12)inl.scrollLeft=Math.max(0,x-40);else if(x>inl.scrollLeft+inl.clientWidth-12)inl.scrollLeft=x-inl.clientWidth+40;}
+function draw(){
+  const lcd=$('#lcd'),inl=$('#inl'),out=$('#outl'),menu=$('#menu');
+  lcd.classList.toggle('off',C.st==='off');
+  const on={S:C.sh,A:C.al,M:C.vars.M!==0,STO:C.st==='sto',RCL:C.st==='rcl',hyp:C.hyp,ang:1,Math:C.math,ENG:C.eng!==null};
+  $$('#ind b').forEach(b=>{b.classList.toggle('on',!!on[b.dataset.i]);if(b.dataset.i==='ang')b.textContent=C.ang;});
+  $$('#kgt .k').forEach(k=>{k.classList.toggle('lit',(k.dataset.k==='shift'&&!!C.sh)||(k.dataset.k==='alpha'&&!!C.al)||(k.dataset.k==='hyp'&&!!C.hyp));});
+  menu.hidden=C.st!=='menu';inl.hidden=out.hidden=C.st==='menu';
+  if(C.st==='menu'){menu.innerHTML=MENU.map(([n,l,f])=>`<span class="${f()?'on':''}">${n}:${l}</span>`).join('');}
+  else if(C.st==='error'){inl.innerHTML=`<span class="q">${esc(C.err)}</span>`;out.innerHTML='<span class="hn">[AC] Cancel  [◀][▶] Edit</span>';out.style.fontSize='';}
+  else if(C.st==='prompt'){const n=C.pr.vars[C.pr.i];inl.innerHTML=`<span class="q">${n}?</span>`;
+    out.innerHTML=C.pb.t.length?rowHTML(C.pb.t,C.pb.path,C.pb.i,[]):`<span class="dim">${minus(plain(C.vars[n],10))}</span>${CUR}`;fit(out,26,14);}
+  else{const result=(C.st==='result'||((C.st==='sto'||C.st==='rcl')&&C.back==='result'))&&C.res;
+    inl.innerHTML=rowHTML(C.mb.t,C.st==='edit'?C.mb.path:null,C.mb.i,[])+(result&&C.res.note?`<span class="tg">${esc(C.res.note)}</span>`:'');
+    if(C.st==='edit')keepCursor(inl);else inl.scrollLeft=0;
+    out.innerHTML=result?resultHTML():'';fit(out,30,14);}
+  $('#tograph').disabled=!varsOf(C.mb.t).includes('X');
+  drawSide();
+}
+function drawSide(){
+  $('#tempty').hidden=C.hist.length>0;
+  $('#tape').innerHTML=C.hist.map((h,i)=>({h,i})).reverse().map(({h,i})=>`<li><button type="button" data-h="${i}"><span class="e">${rowHTML(h.t,null,0,[])}</span><span class="r">${esc(minus(fmtShort(h.v)))}</span></button></li>`).join('');
+  $('#mem').innerHTML=Object.entries(C.vars).map(([k,v])=>`<div><b>${k}</b><span>${esc(minus(fmtShort(v)))}</span></div>`).join('');
+}
+const IC={frac:'<span class="ik fv"><i></i><b></b><i></i></span>',sqrt:'√<span class="ik"><i></i></span>',pow:'x<span class="ik up"><i></i></span>'};
+const KT=[{id:'shift',top:'<span>SHIFT</span>',ov:1,aria:'Shift'},{id:'alpha',top:'<span class="a">ALPHA</span>',ov:1,aria:'Alpha'},{id:'mode',top:'<span>MODE</span>',ov:1,aria:'Mode, setup'},{id:'on',top:'<span>ON</span>',ov:1,aria:'On'},
+  {id:'calc',m:'CALC',s:'SOLVE',a:'='},{id:'int',m:'∫dx',s:'d/dx',aria:'integral'},{id:'inv',m:'x⁻¹',s:'x!',aria:'reciprocal'},{id:'logab',m:'logₐb',s:'Σ',aria:'log base a of b'},
+  {id:'frac',m:IC.frac,aria:'fraction'},{id:'sqrt',m:IC.sqrt,s:'∛',aria:'square root'},{id:'sq',m:'x²',s:'x³',aria:'square'},{id:'pow',m:IC.pow,s:'ˣ√',aria:'power'},{id:'log',m:'log',s:'10ˣ'},{id:'ln',m:'ln',s:'eˣ'},
+  {id:'neg',m:'(−)',a:'A',aria:'negative'},{id:'dms',m:'°',a:'B',aria:'degrees'},{id:'hyp',m:'hyp',s:'Abs',a:'C'},{id:'sin',m:'sin',s:'sin⁻¹',a:'D'},{id:'cos',m:'cos',s:'cos⁻¹',a:'E'},{id:'tan',m:'tan',s:'tan⁻¹',a:'F'},
+  {id:'rcl',m:'RCL',s:'STO'},{id:'eng',m:'ENG',s:'←ENG'},{id:'lp',m:'(',s:'%',aria:'open bracket'},{id:'rp',m:')',s:',',a:'X',aria:'close bracket'},{id:'sd',m:'S⇔D',a:'Y',aria:'fraction or decimal'},{id:'mp',m:'M+',s:'M−',a:'M',aria:'memory plus'}];
+const KN=[{id:'7',m:'7'},{id:'8',m:'8'},{id:'9',m:'9'},{id:'del',m:'DEL',cls:'rs sm',aria:'delete'},{id:'ac',m:'AC',s:'OFF',cls:'rs sm',aria:'all clear'},
+  {id:'4',m:'4'},{id:'5',m:'5'},{id:'6',m:'6'},{id:'mul',m:'×',s:'nPr',aria:'times'},{id:'div',m:'÷',s:'nCr',aria:'divide'},
+  {id:'1',m:'1'},{id:'2',m:'2'},{id:'3',m:'3'},{id:'add',m:'+',aria:'plus'},{id:'sub',m:'−',aria:'minus'},
+  {id:'0',m:'0'},{id:'dot',m:'.',s:'Ran#',aria:'decimal point'},{id:'exp',m:'×10ˣ',s:'π',a:'e',cls:'sm',aria:'times ten to the power'},{id:'ans',m:'Ans',cls:'sm'},{id:'eq',m:'=',s:'≈',aria:'equals'}];
+const kc=k=>`<div class="kc">${k.top?`<div class="lab c">${k.top}</div>`:`<div class="lab"><span class="s">${k.s||''}</span><span class="a">${k.a||''}</span></div>`}<button type="button" class="k${k.ov?' ov':''}${k.cls?' '+k.cls:''}" data-k="${k.id}" aria-label="${esc(k.aria||k.m)}">${k.ov?'':k.m}</button></div>`;
+$('#kgt').innerHTML='<div class="dp"><div class="ring"></div><button type="button" class="u" data-k="up" aria-label="Up">▲</button><button type="button" class="d" data-k="down" aria-label="Down">▼</button><button type="button" class="l" data-k="left" aria-label="Left">◀</button><button type="button" class="r" data-k="right" aria-label="Right">▶</button><span class="c"></span></div>'+KT.map(kc).join('');
+$('#kgn').innerHTML=KN.map(kc).join('');
+$('#dev').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(!b)return;press(b.dataset.k);try{navigator.vibrate&&navigator.vibrate(6);}catch(_){}});
+$('#tape').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(!b)return;const h=C.hist[+b.dataset.h];if(!h)return;loadRow(h.t);setResult(h.v,srcOf(h.t));draw();});
+$('#tclr').addEventListener('click',()=>{C.hist=[];save();draw();});
+$('#mclr').addEventListener('click',()=>{for(const k in C.vars)C.vars[k]=0;save();draw();});
+$('#tograph').addEventListener('click',()=>{const nv=v=>'('+String(v).replace('e','ᴇ').replace('+','')+')';
+  const s=ser(C.mb.t,t=>t.v==='X'?'x':t.v?nv(C.vars[t.v]):t.p==='Ans'?nv(C.ans):t.p);
+  let trig=false;walk(C.mb.t,t=>{if(/sin|cos|tan/.test(t.p))trig=true;});
+  if(trig&&(C.ang==='D')!==G.deg){G.deg=C.ang==='D';$('#gang').textContent=G.deg?'Deg':'Rad';}
+  const blank=G.lines.find(L=>!L.text.trim());if(blank){blank.text='y = '+s;blank.inp.value=blank.text;rebuild();}else addLine('y = '+s,null,false);location.hash='#graph';});
+addEventListener('keydown',e=>{
+  if(!$('#v-calc').classList.contains('on')||e.metaKey||e.ctrlKey||e.altKey)return;const t=e.target;if(t&&t.closest&&t.closest('input,select,textarea'))return;
+  const M={Enter:'eq','=':'eq',Backspace:'del',Escape:'ac',Delete:'ac',ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down','+':'add','-':'sub','*':'mul','/':'frac','^':'pow','(':'lp',')':'rp','.':'dot',s:'sin',c:'cos',t:'tan',l:'ln',g:'log',r:'sqrt',a:'ans'};
+  const SH={'!':'inv',',':'rp','%':'lp',p:'exp'};let id=M[e.key];
+  if(!id&&/^\d$/.test(e.key))id=e.key;if(!id&&SH[e.key]){id=SH[e.key];C.sh=1;C.al=0;}if(!id&&e.key==='x'){id='rp';C.al=1;C.sh=0;}
+  if(!id)return;e.preventDefault();const k=$(`#dev [data-k="${id}"]`);if(k){k.classList.add('pr');setTimeout(()=>k.classList.remove('pr'),110);}press(id);});
+
+/* ---------------- grapher ---------------- */
+const PAL=['#d1453b','#2f6fbf','#2e8b4a','#7044b8','#ef7d1a','#1f2328'];
+const DG={int:'t',diff:'t',sum:'n',prod:'n'};
+const PLOT=new Set(['y','x','polar','param','points','imp','region','func']);
+const G={lines:[],v:{cx:0,cy:0,s:0},sel:null,deg:false,env:{},uf:{},lab:null,tr:null,pois:[],nid:1,ci:0,W:0,H:0,min:false,last:null,raf:0};
+const cv=$('#gcv'),gx=cv.getContext('2d');
+const ctxG=b=>({bound:new Set(b),env:G.env,ang:G.deg?Math.PI/180:1,snap:false,gamma:true,dummy:DG,uf:G.uf});
+function splitTop(s,ch){const out=[];let d=0,cur='';for(const c of s){if('({['.includes(c))d++;else if(')}]'.includes(c))d--;if(c===ch&&d===0){out.push(cur);cur='';}else cur+=c;}out.push(cur);return out;}
+function splitR(t){const conds=[];t=t.trim();while(t.endsWith('}')){let d=0,i=t.length-1;for(;i>=0;i--){if(t[i]==='}')d++;else if(t[i]==='{'){d--;if(d===0)break;}}if(i<0)throw new Error('Unmatched }');conds.unshift(t.slice(i+1,-1));t=t.slice(0,i).trim();}return{main:t,conds};}
+const fvOf=n=>freeVars(n,new Set(),null,DG);
+function classify(text,fnn){
+  const raw=text.trim();if(!raw)return{type:'empty'};
+  const {main,conds}=splitR(raw);if(!main)throw new Error('Write an expression before the braces');
+  const P=parseFull(main,{funcs:fnn});
+  const R=conds.flatMap(c=>splitTop(c,',')).filter(c=>c.trim()).map(c=>parseFull(c,{funcs:fnn}));
+  const one=it=>{if(it.length!==1||it[0].k==='tuple')throw new Error('Unexpected comma');return it[0];};
+  const isV=(n,nm)=>n.k==='var'&&n.n===nm;
+  if(P.rels.length===0){const it=P.parts[0];
+    if(it.length>1||it[0].k==='tuple'){const tups=it.map(x=>{if(x.k!=='tuple'||x.items.length!==2)throw new Error('Points are written (x, y)');return x.items;});
+      if(tups.some(([a,b])=>fvOf(a).has('t')||fvOf(b).has('t'))){if(tups.length>1)throw new Error('One parametric curve per line');return{R,type:'param',ax:tups[0][0],ay:tups[0][1],asts:tups[0],allow:['t']};}
+      return{R,type:'points',pts:tups,asts:tups.flat(),allow:[]};}
+    const e=it[0],f=fvOf(e);
+    if(f.has('y'))throw new Error('Add “= …” to plot an equation in x and y');
+    if(f.has('x'))return{R,type:'y',ast:e,op:'=',asts:[e],allow:['x']};
+    return{R,type:'value',ast:e,asts:[e],allow:[]};
+  }
+  if(P.rels.length===1){
+    const op=P.rels[0],l=one(P.parts[0]),r=one(P.parts[1]),fl=fvOf(l),fr=fvOf(r);
+    if(op==='='){
+      if(l.k==='var'&&!['x','y','r','theta'].includes(l.n)&&!fr.has('x')&&!fr.has('y')&&!fr.has(l.n)){
+        const num=r.k==='num'?r.v:(r.k==='neg'&&r.a.k==='num'?-r.a.v:null);
+        return{R,type:'var',name:l.n,rhs:r,slider:num!==null,num,asts:[r],allow:[]};}
+      if(l.k==='ucall'&&!l.pr&&l.args.every(a=>a.k==='var')){const params=l.args.map(a=>a.n);return{R,type:'func',name:l.f,params,body:r,asts:[r],allow:params};}
+    }
+    const flip={'<':'>','>':'<','<=':'>=','>=':'<=','=':'='};
+    if(isV(l,'y')&&!fr.has('y'))return{R,type:'y',ast:r,op,asts:[r],allow:['x']};
+    if(isV(r,'y')&&!fl.has('y'))return{R,type:'y',ast:l,op:flip[op],asts:[l],allow:['x']};
+    if(op==='='&&isV(l,'x')&&!fr.has('x'))return{R,type:'x',ast:r,op,asts:[r],allow:['y']};
+    if(op==='='&&isV(r,'x')&&!fl.has('x'))return{R,type:'x',ast:l,op,asts:[l],allow:['y']};
+    if(op==='='&&isV(l,'r')&&!fr.has('r'))return{R,type:'polar',ast:r,asts:[r],allow:['theta']};
+    if(op==='='&&isV(r,'r')&&!fl.has('r'))return{R,type:'polar',ast:l,asts:[l],allow:['theta']};
+    const F={k:'bin',op:'-',a:l,b:r},ff=fvOf(F);
+    if(!ff.has('x')&&!ff.has('y'))throw new Error('Nothing to plot: use x or y');
+    return{R,type:'imp',ast:F,op,asts:[F],allow:['x','y']};
+  }
+  const ps=P.parts.map(one);
+  return{R,type:'region',ps,rels:P.rels,asts:ps,allow:['x','y']};
+}
+function makePred(R){if(!R.length)return null;
+  const tests=R.map(c=>{const fs=c.parts.map(it=>{if(it.length!==1)throw new Error('Restrictions look like {0 < x < 2}');return compile(it[0],ctxG(['x','y','t','theta','r']));});
+    return s=>{for(let i=0;i<c.rels.length;i++){const a=fs[i](s),b=fs[i+1](s),o=c.rels[i];if(!(o==='<'?a<b:o==='>'?a>b:o==='<='?a<=b:o==='>='?a>=b:Math.abs(a-b)<1e-9))return false;}return true;};});
+  return s=>tests.every(t=>t(s));}
+function domOf(R,name,def){let [a,b]=def;
+  for(const c of R){const ps=c.parts.map(it=>it[0]);const idx=ps.findIndex(p=>p&&p.k==='var'&&p.n===name);if(idx<0)continue;
+    const val=p=>{try{return compile(p,ctxG([]))({});}catch(e){return NaN;}};
+    for(let i=0;i<c.rels.length;i++){const o=c.rels[i][0];
+      if(i+1===idx){const v=val(ps[i]);if(isFinite(v)){if(o==='<')a=v;else if(o==='>')b=v;}}
+      if(i===idx){const v=val(ps[i+1]);if(isFinite(v)){if(o==='<')b=v;else if(o==='>')a=v;}}}}
+  return[a,b];}
+function rebuild(){
+  const env={},uf={};G.env=env;G.uf=uf;
+  const fnn=new Set();
+  for(const L of G.lines){const m=/^\s*([A-Za-z](?:_[A-Za-z0-9]+)?)\s*\(\s*[A-Za-z](?:_[A-Za-z0-9]+)?(?:\s*,\s*[A-Za-z](?:_[A-Za-z0-9]+)?)*\s*\)\s*=/.exec(L.text);
+    if(m&&!['x','y','r','t','e'].includes(m[1]))fnn.add(m[1]);}
+  for(const L of G.lines){L.k=null;L.err=null;L.val=null;L.miss=null;try{L.k=classify(L.text,fnn);}catch(e){L.err=e.syn?'Check this expression':e.message;}}
+  const defs={};
+  for(const L of G.lines){const k=L.k;if(!k||L.err)continue;
+    if(k.type==='var'){if(defs[k.name]){L.err=`“${k.name}” is defined twice`;continue;}defs[k.name]=L;}
+    if(k.type==='func'){if(uf[k.name]){L.err=`${k.name} is defined twice`;continue;}uf[k.name]={params:k.params,ast:k.body,line:L,fn:null};}}
+  for(const n in uf){const F=uf[n];try{F.fn=compile(F.ast,ctxG(F.params));}catch(e){F.line.err='Check this expression';}}
+  let pend=Object.values(defs),prog=true;
+  while(pend.length&&prog){prog=false;pend=pend.filter(L=>{for(const v of fvOf(L.k.rhs))if(!(v in env))return true;
+    try{env[L.k.name]=compile(L.k.rhs,ctxG([]))({});}catch(e){env[L.k.name]=NaN;L.err='Check this expression';}L.val=env[L.k.name];prog=true;return false;});}
+  for(const L of pend){const miss=[...fvOf(L.k.rhs)].filter(v=>!(v in env));L.err='Undefined: '+miss.join(', ');L.miss=miss.filter(v=>!defs[v]&&!['x','y','r','theta'].includes(v));env[L.k.name]=NaN;}
+  for(const L of G.lines){const k=L.k;if(!k||L.err||k.type==='var'||k.type==='empty')continue;
+    const allow=new Set(k.allow),miss=new Set();
+    for(const a of k.asts)for(const v of freeVars(a,allow,null,DG))if(!(v in env))miss.add(v);
+    for(const c of k.R)for(const part of c.parts)for(const it of part)for(const v of freeVars(it,new Set(['x','y','t','theta','r']),null,DG))if(!(v in env))miss.add(v);
+    if(miss.size){L.err='Undefined: '+[...miss].join(', ');L.miss=[...miss].filter(v=>!['x','y','r','theta'].includes(v));continue;}
+    try{
+      k.pred=makePred(k.R);
+      if(k.type==='y'||k.type==='x'||k.type==='polar'||k.type==='imp')k.fn=compile(k.ast,ctxG(k.allow));
+      if(k.type==='func'){k.fn=k.params.length===1&&k.params[0]==='x'?uf[k.name].fn:null;}
+      if(k.type==='polar'){const af=G.deg?Math.PI/180:1;k.dom=domOf(k.R,'theta',[0,2*Math.PI/af]);k.af=af;}
+      if(k.type==='param'){k.fx=compile(k.ax,ctxG(['t']));k.fy=compile(k.ay,ctxG(['t']));k.dom=domOf(k.R,'t',[0,2*Math.PI]);}
+      if(k.type==='points')k.P=k.pts.map(([a,b])=>[compile(a,ctxG([]))({}),compile(b,ctxG([]))({})]);
+      if(k.type==='region')k.fns=k.ps.map(p=>compile(p,ctxG(['x','y'])));
+      if(k.type==='value')L.val=compile(k.ast,ctxG([]))({});
+    }catch(e){L.err=e.syn?'Check this expression':e.message;}
+  }
+  G.lines.forEach(paintLine);sched();
+}
+const sliderStep=sl=>Math.pow(10,Math.floor(Math.log10(Math.max(1e-9,sl.max-sl.min)))-3);
+const fmtSlider=(v,st)=>strip(v.toFixed(Math.max(0,-Math.floor(Math.log10(st)))));
+const fmtLab=v=>{if(!isFinite(v))return'undefined';const a=Math.abs(v);if(a<1e-10)return'0';if(a>=1e6||a<1e-4){const p=sciParts(v,5);return minus(p.m)+'×10'+sup(p.e);}return minus(String(Number(v.toPrecision(5))));};
+const fmtVal=v=>{if(!isFinite(v))return'undefined';const a=Math.abs(v);if(a!==0&&(a>=1e10||a<1e-6)){const p=sciParts(v,10);return minus(p.m)+'×10'+sup(p.e);}return minus(plain(v,10));};
+function paintLine(L){
+  const k=L.k,plot=!!(k&&!L.err&&PLOT.has(k.type)&&(k.type!=='func'||k.fn));
+  L.dot.style.setProperty('--c',L.color);L.dot.hidden=!plot;L.dot.classList.toggle('off',L.hid);L.dot.setAttribute('aria-pressed',String(!L.hid));
+  L.no.textContent=plot?'':String(G.lines.indexOf(L)+1);
+  let kind='';if(L.err)kind='err';else if(k&&k.type==='var'&&k.slider)kind='slider';else if(k&&(k.type==='var'||k.type==='value'))kind='val';
+  if(kind!=='slider'&&L.play)L.play=false;
+  if(kind!==L.kind){L.kind=kind;L.sub.innerHTML=kind==='slider'?'<div class="sl"><button class="play" type="button" aria-label="Animate">▶</button><input class="mn" type="number" step="any" aria-label="Slider minimum"><input class="rg" type="range" step="any" aria-label="Slider value"><input class="mx" type="number" step="any" aria-label="Slider maximum"></div>':kind==='val'?'<div class="val"></div>':kind==='err'?'<div class="er"></div><div class="chips"></div>':'';
+    if(kind==='slider')wireSlider(L);}
+  if(kind==='err'){$('.er',L.sub).textContent=L.err;$('.chips',L.sub).innerHTML=(L.miss||[]).map(v=>`<button type="button" data-v="${esc(v)}">Add slider: ${esc(v)}</button>`).join('');}
+  if(kind==='val')$('.val',L.sub).textContent='= '+fmtVal(L.val);
+  if(kind==='slider'){const v=k.num;const sl=L.sl=L.sl||{min:-10,max:10};if(v<sl.min)sl.min=Math.floor(v);if(v>sl.max)sl.max=Math.ceil(v);
+    const rg=$('.rg',L.sub),mn=$('.mn',L.sub),mx=$('.mx',L.sub);rg.min=sl.min;rg.max=sl.max;if(document.activeElement!==rg)rg.value=v;
+    if(document.activeElement!==mn)mn.value=sl.min;if(document.activeElement!==mx)mx.value=sl.max;$('.play',L.sub).textContent=L.play?'❚❚':'▶';}
+}
+function setVar(L,v){const st=sliderStep(L.sl);v=Math.round(v/st)*st;L.text=`${L.k.name} = ${fmtSlider(v,st)}`;L.inp.value=L.text;rebuild();save();}
+function wireSlider(L){const rg=$('.rg',L.sub),mn=$('.mn',L.sub),mx=$('.mx',L.sub),pl=$('.play',L.sub);
+  rg.addEventListener('input',()=>setVar(L,parseFloat(rg.value)));
+  const lim=()=>{const a=parseFloat(mn.value),b=parseFloat(mx.value);if(isFinite(a)&&isFinite(b)&&a<b){L.sl={min:a,max:b};paintLine(L);save();}};
+  mn.addEventListener('change',lim);mx.addEventListener('change',lim);
+  pl.addEventListener('click',()=>{L.play=!L.play;pl.textContent=L.play?'❚❚':'▶';if(L.play){L.dir=1;const step=()=>{if(!L.play||!G.lines.includes(L)||!L.k||L.k.type!=='var')return;let v=L.k.num+L.dir*(L.sl.max-L.sl.min)/200;if(v>=L.sl.max){v=L.sl.max;L.dir=-1;}if(v<=L.sl.min){v=L.sl.min;L.dir=1;}setVar(L,v);requestAnimationFrame(step);};requestAnimationFrame(step);}});}
+function mountLine(L,i){
+  const el=document.createElement('div');el.className='ln';
+  el.innerHTML='<div class="tag"><button class="dot" type="button" aria-label="Show or hide this curve"></button><span class="no"></span></div><div class="bd"><input class="ex" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" aria-label="Expression"><div class="sub"></div></div><button class="x" type="button" aria-label="Delete expression">×</button>';
+  L.el=el;L.inp=$('.ex',el);L.sub=$('.sub',el);L.dot=$('.dot',el);L.no=$('.no',el);L.inp.value=L.text;L.kind=null;
+  const list=$('#glist');list.insertBefore(el,list.children[i]||null);
+  L.inp.addEventListener('input',()=>{L.text=L.inp.value;rebuild();save();});
+  L.inp.addEventListener('focus',()=>{G.last=L;select(L.id);});
+  L.inp.addEventListener('keydown',e=>{
+    if(e.key==='Enter'){e.preventDefault();addLine('',L.id,true);}
+    else if(e.key==='Backspace'&&!L.inp.value&&G.lines.length>1){e.preventDefault();const i=G.lines.indexOf(L);removeLine(L);const P=G.lines[Math.max(0,i-1)];P.inp.focus();}
+    else if(e.key==='ArrowUp'||e.key==='ArrowDown'){const P=G.lines[G.lines.indexOf(L)+(e.key==='ArrowUp'?-1:1)];if(P){e.preventDefault();P.inp.focus();}}});
+  L.dot.addEventListener('click',()=>{L.hid=!L.hid;paintLine(L);sched();save();});
+  $('.x',el).addEventListener('click',()=>{removeLine(L);if(!G.lines.length)addLine('',null,false);});
+  L.sub.addEventListener('click',e=>{const b=e.target.closest('[data-v]');if(b)addLine(b.dataset.v+' = 1',L.id,false);});
+}
+function addLine(text,after,focus){const L={id:G.nid++,text:text||'',color:PAL[G.ci++%PAL.length],hid:false,sl:null};
+  const i=after==null?G.lines.length:G.lines.findIndex(x=>x.id===after)+1;G.lines.splice(i,0,L);mountLine(L,i);rebuild();if(focus)L.inp.focus();save();return L;}
+function removeLine(L){L.play=false;L.el.remove();G.lines.splice(G.lines.indexOf(L),1);if(G.sel===L.id){G.sel=null;G.lab=null;}if(G.last===L)G.last=null;rebuild();save();}
+function select(id){if(G.sel!==id){G.lab=null;G.tr=null;}G.sel=id;G.lines.forEach(L=>L.el.classList.toggle('sel',L.id===id));sched();}
+
+const SX=x=>G.W/2+(x-G.v.cx)*G.v.s,SY=y=>G.H/2-(y-G.v.cy)*G.v.s,WX=px=>G.v.cx+(px-G.W/2)/G.v.s,WY=py=>G.v.cy-(py-G.H/2)/G.v.s;
+const clampS=s=>Math.min(1e9,Math.max(1e-5,s));
+const clampQ=q=>Math.max(-1e4,Math.min(1e4,q));
+function sched(){if(!G.raf)G.raf=requestAnimationFrame(()=>{G.raf=0;render();});}
+function homeView(){G.v={cx:0,cy:0,s:G.W/(G.W<600?20:26)};}
+function resize(){const r=$('#gc').getBoundingClientRect();if(!r.width||!r.height)return;const d=window.devicePixelRatio||1;G.W=r.width;G.H=r.height;cv.width=Math.round(r.width*d);cv.height=Math.round(r.height*d);gx.setTransform(d,0,0,d,0,0);if(!G.v.s)homeView();render();}
+const gro=new ResizeObserver(resize);gro.observe($('#gc'));
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+let KC=null;
+function colors(){if(KC)return KC;const g=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color;};
+  KC={bg:g('--gbg'),mi:g('--gmi'),ma:g('--gma'),ax:g('--gax'),lb:g('--glb'),poi:g('--gpoi'),ink:g('--ink')};
+  const m=KC.bg.match(/\d+(\.\d+)?/g)||[255,255,255];KC.dark=(+m[0]+ +m[1]+ +m[2])/3<110;return KC;}
+const themeChange=()=>{KC=null;sched();};
+new MutationObserver(themeChange).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme','class','style']});
+try{matchMedia('(prefers-color-scheme: dark)').addEventListener('change',themeChange);}catch(e){}
+const ccol=(c,K)=>K.dark&&c==='#1f2328'?'#e8eaed':c;
+function niceStep(){const raw=(G.W<600?64:84)/G.v.s,p=Math.pow(10,Math.floor(Math.log10(raw)));for(const m of[1,2,5,10])if(m*p>=raw*0.999)return{maj:m*p,sub:m===2?4:5};return{maj:10*p,sub:5};}
+function fmtTick(v,st){if(Math.abs(v)<st*1e-6)return'0';if(st>=1e6||st<1e-4){const p=sciParts(v,6);return minus(p.m)+'×10'+sup(p.e);}return minus(v.toFixed(Math.max(0,-Math.floor(Math.log10(st)+1e-9))));}
+function drawGrid(c,K){
+  const {maj,sub}=niceStep(),mi=maj/sub,W=G.W,H=G.H,x0=WX(0),x1=WX(W),y0=WY(H),y1=WY(0);
+  const lines=(st,col)=>{c.strokeStyle=col;c.lineWidth=1;c.beginPath();for(let k=Math.ceil(x0/st),n=0;k*st<=x1&&n<3000;k++,n++){const px=Math.round(SX(k*st))+.5;c.moveTo(px,0);c.lineTo(px,H);}for(let k=Math.ceil(y0/st),n=0;k*st<=y1&&n<3000;k++,n++){const py=Math.round(SY(k*st))+.5;c.moveTo(0,py);c.lineTo(W,py);}c.stroke();};
+  lines(mi,K.mi);lines(maj,K.ma);
+  const ax=SY(0),ay=SX(0);c.strokeStyle=K.ax;c.lineWidth=1.5;c.beginPath();if(ax>=0&&ax<=H){c.moveTo(0,ax);c.lineTo(W,ax);}if(ay>=0&&ay<=W){c.moveTo(ay,0);c.lineTo(ay,H);}c.stroke();
+  c.font='500 12px Barlow, system-ui, sans-serif';c.fillStyle=K.lb;c.lineWidth=3;c.strokeStyle=K.bg;c.lineJoin='round';
+  const ly=Math.min(Math.max(ax+16,16),H-6);c.textAlign='center';c.textBaseline='alphabetic';
+  for(let k=Math.ceil(x0/maj),n=0;k*maj<=x1&&n<500;k++,n++){if(k===0)continue;const t=fmtTick(k*maj,maj),px=SX(k*maj);c.strokeText(t,px,ly);c.fillText(t,px,ly);}
+  let lx=ay-6,al='right';if(ay<34){lx=6;al='left';}else if(ay>W){lx=W-6;}c.textAlign=al;c.textBaseline='middle';
+  for(let k=Math.ceil(y0/maj),n=0;k*maj<=y1&&n<500;k++,n++){if(k===0)continue;const t=fmtTick(k*maj,maj),py=SY(k*maj);c.strokeText(t,lx,py);c.fillText(t,lx,py);}
+  if(ax>=0&&ax<=H&&ay>=0&&ay<=W){c.textAlign='right';c.textBaseline='top';c.strokeText('0',ay-5,ax+4);c.fillText('0',ay-5,ax+4);}
+}
+function cont(E,xa,ya,xb,yb,d){const xm=(xa+xb)/2,ym=E(xm);if(!isFinite(ym))return false;const lo=Math.min(ya,yb),hi=Math.max(ya,yb),t=(hi-lo)*1e-3;if(ym<lo-t||ym>hi+t)return false;if(d<=0)return true;return Math.abs(ym-ya)>Math.abs(yb-ym)?cont(E,xa,ya,xm,ym,d-1):cont(E,xm,ym,xb,yb,d-1);}
+function evalY(k){const sc={x:0,y:0};return x=>{sc.x=x;const y=k.fn(sc);if(k.pred&&isFinite(y)){sc.y=y;if(!k.pred(sc))return NaN;}return y;};}
+function samp(k,horiz){
+  const N=Math.ceil(horiz?G.H:G.W),lim=(horiz?G.W:G.H)/2,segs=[],sc={x:0,y:0};let seg=[],prev=null;
+  const E=u=>{let v;if(horiz){sc.y=u;sc.x=NaN;v=k.fn(sc);sc.x=v;}else{sc.x=u;sc.y=NaN;v=k.fn(sc);sc.y=v;}if(k.pred&&isFinite(v)&&!k.pred(sc))return NaN;return v;};
+  for(let i=-1;i<=N+1;i++){const u=horiz?WY(i):WX(i),v=E(u);
+    if(!isFinite(v)){if(seg.length>1)segs.push(seg);seg=[];prev=null;continue;}
+    const q=horiz?SX(v):SY(v);
+    if(prev&&Math.abs(q-prev.q)>lim&&!cont(E,prev.u,prev.v,u,v,10)){if(seg.length>1)segs.push(seg);seg=[];}
+    const pt=horiz?[clampQ(q),i]:[i,clampQ(q)];pt.q=q;pt.u=u;pt.v=v;seg.push(pt);prev=pt;}
+  if(seg.length>1)segs.push(seg);return segs;}
+function pathSegs(fn,n){const segs=[],lim=Math.max(G.W,G.H)/2;let seg=[],prev=null;
+  for(let i=0;i<=n;i++){const p=fn(i);if(!p){if(seg.length>1)segs.push(seg);seg=[];prev=null;continue;}
+    if(prev&&Math.hypot(p[0]-prev[0],p[1]-prev[1])>lim){if(seg.length>1)segs.push(seg);seg=[];}prev=p;seg.push([clampQ(p[0]),clampQ(p[1])]);}
+  if(seg.length>1)segs.push(seg);return segs;}
+function stroke(c,segs,col,w,dash){c.save();c.strokeStyle=col;c.lineWidth=w;c.lineJoin='round';c.lineCap='round';if(dash)c.setLineDash([9,7]);c.beginPath();
+  for(const s of segs){c.moveTo(s[0][0],s[0][1]);for(let i=1;i<s.length;i++)c.lineTo(s[i][0],s[i][1]);}c.stroke();c.restore();}
+function drawY(c,k,col,w){const segs=samp(k,false),op=k.op||'=';
+  if(op!=='='){c.save();c.globalAlpha=.16;c.fillStyle=col;const edge=op[0]==='>'?-5:G.H+5;
+    for(const s of segs){c.beginPath();c.moveTo(s[0][0],edge);for(const p of s)c.lineTo(p[0],p[1]);c.lineTo(s[s.length-1][0],edge);c.closePath();c.fill();}c.restore();}
+  stroke(c,segs,col,w,op==='<'||op==='>');}
+function drawImp(c,k,col,w,region){
+  const cs=G.W<600?5:4,nx=Math.ceil(G.W/cs)+1,ny=Math.ceil(G.H/cs)+1,sc={x:0,y:0};
+  if(region){c.save();c.globalAlpha=.18;c.fillStyle=col;
+    for(let j=0;j<ny-1;j++){sc.y=WY((j+.5)*cs);let run=-1;for(let i=0;i<=nx-1;i++){let inside=false;if(i<nx-1){sc.x=WX((i+.5)*cs);inside=true;let prevV=k.fns[0](sc);
+        for(let q=0;q<k.rels.length;q++){const nv=k.fns[q+1](sc),o=k.rels[q];if(!(o==='<'?prevV<nv:o==='>'?prevV>nv:o==='<='?prevV<=nv:o==='>='?prevV>=nv:Math.abs(prevV-nv)<1e-9)){inside=false;break;}prevV=nv;}}
+      if(inside&&run<0)run=i;if(!inside&&run>=0){c.fillRect(run*cs,j*cs,(i-run)*cs,cs);run=-1;}}}
+    c.restore();return;}
+  const Vv=new Float64Array(nx*ny);
+  for(let j=0;j<ny;j++){sc.y=WY(j*cs);for(let i=0;i<nx;i++){sc.x=WX(i*cs);let v=k.fn(sc);if(k.pred&&isFinite(v)&&!k.pred(sc))v=NaN;Vv[j*nx+i]=v;}}
+  const op=k.op;
+  if(op!=='='){const test=op==='>'?v=>v>0:op==='>='?v=>v>=0:op==='<'?v=>v<0:v=>v<=0;c.save();c.globalAlpha=.16;c.fillStyle=col;
+    for(let j=0;j<ny-1;j++){let run=-1;for(let i=0;i<=nx-1;i++){let inside=false;if(i<nx-1){const m=(Vv[j*nx+i]+Vv[j*nx+i+1]+Vv[(j+1)*nx+i]+Vv[(j+1)*nx+i+1])/4;inside=isFinite(m)&&test(m);}
+      if(inside&&run<0)run=i;if(!inside&&run>=0){c.fillRect(run*cs,j*cs,(i-run)*cs,cs);run=-1;}}}c.restore();}
+  c.save();c.strokeStyle=col;c.lineWidth=w;c.lineCap='round';if(op==='<'||op==='>')c.setLineDash([9,7]);c.beginPath();
+  for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const a=Vv[j*nx+i],b=Vv[j*nx+i+1],cc=Vv[(j+1)*nx+i+1],d=Vv[(j+1)*nx+i];
+    if(!(isFinite(a)&&isFinite(b)&&isFinite(cc)&&isFinite(d)))continue;
+    const sa=a>0,sb=b>0,s3=cc>0,sd=d>0;if(sa===sb&&sb===s3&&s3===sd)continue;
+    const x0=i*cs,y0=j*cs;
+    const top=sa!==sb?[x0+cs*a/(a-b),y0]:null,right=sb!==s3?[x0+cs,y0+cs*b/(b-cc)]:null,bot=sd!==s3?[x0+cs*d/(d-cc),y0+cs]:null,left=sa!==sd?[x0,y0+cs*a/(a-d)]:null;
+    let pairs;if(top&&right&&bot&&left)pairs=((a+b+cc+d)/4>0)===sa?[[top,right],[left,bot]]:[[top,left],[right,bot]];
+    else{const p=[top,right,bot,left].filter(Boolean);pairs=p.length===2?[p]:[];}
+    const big=Math.max(Math.abs(a),Math.abs(b),Math.abs(cc),Math.abs(d));
+    for(const [p,q] of pairs){sc.x=WX((p[0]+q[0])/2);sc.y=WY((p[1]+q[1])/2);const m=k.fn(sc);if(!(Math.abs(m)<=0.6*big))continue;c.moveTo(p[0],p[1]);c.lineTo(q[0],q[1]);}}
+  c.stroke();c.restore();}
+function pois(L){
+  const k=L.k,F=evalY(k),n=Math.min(700,Math.max(120,Math.floor(G.W/2))),x0=WX(0),x1=WX(G.W),dx=(x1-x0)/n,xs=[],ys=[],out=[];
+  for(let i=0;i<=n;i++){const x=x0+i*dx;xs.push(x);ys.push(F(x));}
+  for(let i=0;i<n;i++){const a=ys[i],b=ys[i+1];if(!isFinite(a)||!isFinite(b))continue;if(a===0){out.push({x:xs[i],y:0,t:'root'});continue;}
+    if((a>0)!==(b>0)&&b!==0){if(Math.abs(SY(a)-SY(b))>G.H/2&&!cont(F,xs[i],a,xs[i+1],b,10))continue;const r=bisect(F,xs[i],xs[i+1]);if(isFinite(r)&&Math.abs(F(r))<1e-6*Math.max(1,Math.abs(a),Math.abs(b)))out.push({x:r,y:0,t:'root'});}}
+  const gr=(Math.sqrt(5)-1)/2;
+  const gss=(a,b,max)=>{let c1=b-gr*(b-a),d1=a+gr*(b-a),fc=F(c1),fd=F(d1);for(let i=0;i<70;i++){if(max?fc>fd:fc<fd){b=d1;d1=c1;fd=fc;c1=b-gr*(b-a);fc=F(c1);}else{a=c1;c1=d1;fc=fd;d1=a+gr*(b-a);fd=F(d1);}}return(a+b)/2;};
+  for(let i=1;i<n;i++){const a=ys[i-1],b=ys[i],c=ys[i+1];if(!isFinite(a)||!isFinite(b)||!isFinite(c))continue;const d1=b-a,d2=c-b;
+    if((d1>0&&d2<0)||(d1<0&&d2>0)){if(Math.abs(SY(a)-SY(c))>G.H/2)continue;const max=d1>0,x=gss(xs[i-1],xs[i+1],max),y=F(x);if(isFinite(y))out.push({x,y,t:max?'max':'min'});}}
+  if(x0<0&&x1>0){const y=F(0);if(isFinite(y))out.push({x:0,y,t:'y-intercept'});}
+  for(const M of G.lines){const m=M.k;if(M===L||M.hid||M.err||!m||!m.fn||!(m.type==='y'||m.type==='func')||(m.op&&m.op!=='='))continue;
+    const Gf=evalY(m),D=x=>F(x)-Gf(x);let pa=D(xs[0]);
+    for(let i=0;i<n;i++){const pb=D(xs[i+1]);if(isFinite(pa)&&isFinite(pb)&&(pa>0)!==(pb>0)){const r=bisect(D,xs[i],xs[i+1]),y=F(r);if(isFinite(r)&&isFinite(y)&&Math.abs(D(r))<1e-6*Math.max(1,Math.abs(y)))out.push({x:r,y,t:'intersection'});}pa=pb;}}
+  const res=[];for(const p of out){if(Math.abs(p.x)<1e-11)p.x=0;if(Math.abs(p.y)<1e-11)p.y=0;if(!res.some(q=>Math.hypot(SX(q.x)-SX(p.x),SY(q.y)-SY(p.y))<4))res.push(p);if(res.length>80)break;}
+  return res;}
+function drawLab(c,K,p,col){const px=SX(p.x),py=SY(p.y);if(px<-20||px>G.W+20||py<-20||py>G.H+20)return;
+  c.beginPath();c.arc(px,py,6,0,7);c.fillStyle=col;c.fill();c.lineWidth=2.5;c.strokeStyle=K.bg;c.stroke();
+  const txt=`(${fmtLab(p.x)}, ${fmtLab(p.y)})`,tag=p.t||'';c.font='600 13px "JetBrains Mono", monospace';const tw=c.measureText(txt).width;c.font='500 12px Barlow, sans-serif';const gw=tag?c.measureText(tag).width+8:0;
+  const w=tw+gw+16,h=26;let bx=px+12,by=py-h-10;if(bx+w>G.W-6)bx=px-w-12;if(bx<6)bx=6;if(by<6)by=py+12;
+  c.fillStyle=K.bg;c.strokeStyle=K.ma;c.lineWidth=1;c.beginPath();if(c.roundRect)c.roundRect(bx,by,w,h,7);else c.rect(bx,by,w,h);c.fill();c.stroke();
+  c.textBaseline='middle';c.textAlign='left';if(tag){c.fillStyle=K.lb;c.fillText(tag,bx+8,by+h/2+1);}c.font='600 13px "JetBrains Mono", monospace';c.fillStyle=K.ink;c.fillText(txt,bx+8+gw,by+h/2+1);}
+function render(){
+  if(!G.W||!G.H)return;const c=gx,K=colors();
+  c.fillStyle=K.bg;c.fillRect(0,0,G.W,G.H);drawGrid(c,K);
+  const sel=G.lines.find(L=>L.id===G.sel);
+  for(const L of G.lines){const k=L.k;if(!k||L.err||L.hid||!PLOT.has(k.type))continue;const col=ccol(L.color,K),w=L===sel?3.6:2.6;
+    try{switch(k.type){
+      case 'y':drawY(c,k,col,w);break;
+      case 'func':if(k.fn)drawY(c,k,col,w);break;
+      case 'x':stroke(c,samp(k,true),col,w);break;
+      case 'polar':{const [a,b]=k.dom,n=Math.min(20000,Math.max(800,Math.ceil(Math.abs(b-a)*k.af/(2*Math.PI)*1500))),sc={theta:0,x:0,y:0,r:0,t:0};
+        stroke(c,pathSegs(i=>{const th=a+(b-a)*i/n;sc.theta=th;const r=k.fn(sc),x=r*Math.cos(th*k.af),y=r*Math.sin(th*k.af);sc.x=x;sc.y=y;sc.r=r;if(!isFinite(x)||!isFinite(y)||(k.pred&&!k.pred(sc)))return null;return[SX(x),SY(y)];},n),col,w);break;}
+      case 'param':{const [a,b]=k.dom,n=Math.min(20000,Math.max(800,Math.ceil(Math.abs(b-a)/(2*Math.PI)*1500))),sc={t:0,x:0,y:0};
+        stroke(c,pathSegs(i=>{sc.t=a+(b-a)*i/n;const x=k.fx(sc),y=k.fy(sc);sc.x=x;sc.y=y;if(!isFinite(x)||!isFinite(y)||(k.pred&&!k.pred(sc)))return null;return[SX(x),SY(y)];},n),col,w);break;}
+      case 'points':for(const [x,y] of k.P){if(!isFinite(x)||!isFinite(y))continue;c.beginPath();c.arc(SX(x),SY(y),L===sel?6.5:5.5,0,7);c.fillStyle=col;c.fill();c.lineWidth=2;c.strokeStyle=K.bg;c.stroke();}break;
+      case 'imp':drawImp(c,k,col,w,false);break;
+      case 'region':drawImp(c,k,col,w,true);break;
+    }}catch(e){}}
+  G.pois=sel&&!sel.hid&&!sel.err&&sel.k&&sel.k.fn&&(sel.k.type==='y'||sel.k.type==='func')&&(sel.k.op||'=')==='='?pois(sel):[];
+  for(const p of G.pois){c.beginPath();c.arc(SX(p.x),SY(p.y),4.5,0,7);c.fillStyle=K.poi;c.fill();c.lineWidth=2;c.strokeStyle=K.bg;c.stroke();}
+  if(G.lab)drawLab(c,K,G.lab,G.lab.col||K.poi);
+}
+function hit(px,py){
+  for(const p of G.pois)if(Math.hypot(SX(p.x)-px,SY(p.y)-py)<15)return{type:'poi',p};
+  let best=null,bd=15;
+  for(const L of G.lines){const k=L.k;if(!k||L.err||L.hid)continue;
+    if(k.type==='points'&&k.P){for(const [x,y] of k.P){const d=Math.hypot(SX(x)-px,SY(y)-py);if(d<bd){bd=d;best={type:'point',L,x,y};}}}
+    else if((k.type==='y'||k.type==='func')&&k.fn){const y=evalY(k)(WX(px));if(isFinite(y)){const d=Math.abs(SY(y)-py);if(d<bd){bd=d;best={type:'curve',L};}}}
+    else if(k.type==='x'&&k.fn){const x=k.fn({y:WY(py),x:0});if(isFinite(x)){const d=Math.abs(SX(x)-px);if(d<bd){bd=d;best={type:'sel',L};}}}}
+  return best;}
+function traceAt(px){const L=G.tr&&G.tr.L;if(!L||!L.k||!L.k.fn){G.lab=null;return sched();}const x=WX(px),y=evalY(L.k)(x);G.lab=isFinite(y)?{x,y,col:ccol(L.color,colors())}:null;sched();}
+const PT=new Map();let drag=null;
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};};
+cv.addEventListener('pointerdown',e=>{try{cv.setPointerCapture(e.pointerId);}catch(_){}const p=pos(e);PT.set(e.pointerId,p);
+  if(PT.size===2){const [a,b]=[...PT.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};drag={mode:'pinch',d:Math.hypot(a.x-b.x,a.y-b.y)||1,s:G.v.s,w:{x:WX(m.x),y:WY(m.y)}};return;}
+  const h=hit(p.x,p.y);
+  if(h&&h.type==='poi'){G.lab=h.p;drag={mode:'none'};sched();return;}
+  if(h&&h.type==='point'){select(h.L.id);G.lab={x:h.x,y:h.y,col:ccol(h.L.color,colors())};drag={mode:'none'};sched();return;}
+  if(h&&h.type==='curve'){select(h.L.id);G.tr={L:h.L};traceAt(p.x);drag={mode:'trace'};return;}
+  if(h&&h.type==='sel')select(h.L.id);
+  drag={mode:'pan',sx:p.x,sy:p.y,cx:G.v.cx,cy:G.v.cy,moved:false};});
+cv.addEventListener('pointermove',e=>{if(!PT.has(e.pointerId))return;const p=pos(e);PT.set(e.pointerId,p);if(!drag)return;
+  if(drag.mode==='pinch'&&PT.size===2){const [a,b]=[...PT.values()],m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};G.v.s=clampS(drag.s*Math.hypot(a.x-b.x,a.y-b.y)/drag.d);G.v.cx=drag.w.x-(m.x-G.W/2)/G.v.s;G.v.cy=drag.w.y+(m.y-G.H/2)/G.v.s;sched();}
+  else if(drag.mode==='pan'){const dx=p.x-drag.sx,dy=p.y-drag.sy;if(Math.abs(dx)+Math.abs(dy)>4)drag.moved=true;G.v.cx=drag.cx-dx/G.v.s;G.v.cy=drag.cy+dy/G.v.s;sched();}
+  else if(drag.mode==='trace')traceAt(p.x);});
+const pup=e=>{if(!PT.has(e.pointerId))return;PT.delete(e.pointerId);if(!drag)return;
+  if(drag.mode==='pan'&&!drag.moved&&PT.size===0){G.lab=null;G.tr=null;if(!hit(...Object.values(pos(e))))select(null);}
+  if(PT.size===0){drag=null;save();}else if(PT.size===1){const p=[...PT.values()][0];drag={mode:'pan',sx:p.x,sy:p.y,cx:G.v.cx,cy:G.v.cy,moved:true};}};
+cv.addEventListener('pointerup',pup);cv.addEventListener('pointercancel',pup);
+function zoomAt(px,py,k){const wx=WX(px),wy=WY(py);G.v.s=clampS(G.v.s*k);G.v.cx=wx-(px-G.W/2)/G.v.s;G.v.cy=wy+(py-G.H/2)/G.v.s;sched();save();}
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=pos(e);zoomAt(p.x,p.y,Math.exp(-e.deltaY*(e.deltaMode?0.05:0.0016)));},{passive:false});
+$('#zin').addEventListener('click',()=>zoomAt(G.W/2,G.H/2,1.5));
+$('#zout').addEventListener('click',()=>zoomAt(G.W/2,G.H/2,1/1.5));
+$('#zhome').addEventListener('click',()=>{homeView();sched();save();});
+$('#gang').addEventListener('click',()=>{G.deg=!G.deg;$('#gang').textContent=G.deg?'Deg':'Rad';rebuild();save();});
+$('#gadd').addEventListener('click',()=>{if(G.min)toggleMin();addLine('',null,true);});
+$('#gclr').addEventListener('click',()=>{for(const L of G.lines.slice()){L.play=false;L.el.remove();}G.lines=[];G.sel=null;G.lab=null;addLine('',null,true);});
+function toggleMin(){G.min=!G.min;$('#gl').classList.toggle('min',G.min);$('#gmin').textContent=G.min?'Show':'Hide';$('#gmin').setAttribute('aria-expanded',String(!G.min));requestAnimationFrame(resize);save();}
+$('#gmin').addEventListener('click',toggleMin);
+const KP=['x','y','^','²','√(','π','θ','(',')','=','<','>','≤','≥','sin(','cos(','tan(','ln(','log(','|','e','t','r','{','}',','];
+$('#kp').innerHTML=KP.map(s=>`<button type="button" data-i="${esc(s)}">${esc(s)}</button>`).join('');
+['pointerdown','mousedown'].forEach(ev=>$('#kp').addEventListener(ev,e=>{if(e.target.closest('button'))e.preventDefault();}));
+$('#kp').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const L=G.last&&G.lines.includes(G.last)?G.last:G.lines[G.lines.length-1];if(!L)return;
+  const inp=L.inp,s=inp.selectionStart??inp.value.length,t=inp.selectionEnd??s;inp.setRangeText(b.dataset.i,s,t,'end');inp.focus();inp.dispatchEvent(new Event('input'));});
+
+/* ---------------- converter ---------------- */
+const AW={H:1.008,He:4.002602,Li:6.94,Be:9.0121831,B:10.81,C:12.011,N:14.007,O:15.999,F:18.998403163,Ne:20.1797,Na:22.98976928,Mg:24.305,Al:26.9815385,Si:28.085,P:30.973761998,S:32.06,Cl:35.45,Ar:39.948,K:39.0983,Ca:40.078,Sc:44.955908,Ti:47.867,V:50.9415,Cr:51.9961,Mn:54.938044,Fe:55.845,Co:58.933194,Ni:58.6934,Cu:63.546,Zn:65.38,Ga:69.723,Ge:72.63,As:74.921595,Se:78.971,Br:79.904,Kr:83.798,Rb:85.4678,Sr:87.62,Y:88.90584,Zr:91.224,Nb:92.90637,Mo:95.95,Ru:101.07,Rh:102.9055,Pd:106.42,Ag:107.8682,Cd:112.414,In:114.818,Sn:118.71,Sb:121.76,Te:127.6,I:126.90447,Xe:131.293,Cs:132.90545196,Ba:137.327,La:138.90547,Ce:140.116,Pr:140.90766,Nd:144.242,Sm:150.36,Eu:151.964,Gd:157.25,Tb:158.92535,Dy:162.5,Ho:164.93033,Er:167.259,Tm:168.93422,Yb:173.045,Lu:174.9668,Hf:178.49,Ta:180.94788,W:183.84,Re:186.207,Os:190.23,Ir:192.217,Pt:195.084,Au:196.966569,Hg:200.592,Tl:204.38,Pb:207.2,Bi:208.9804,Th:232.0377,Pa:231.03588,U:238.02891};
+const PRE=[['NaCl','NaCl'],['KCl','KCl'],['MgCl₂·6H₂O','MgCl2·6H2O'],['CaCl₂·2H₂O','CaCl2·2H2O'],['Tris base','C4H11NO3'],['Tris-HCl','C4H11NO3·HCl'],['HEPES','C8H18N2O4S'],['EDTA disodium dihydrate','C10H14N2Na2O8·2H2O'],['Glycine','C2H5NO2'],['Glucose','C6H12O6'],['Sucrose','C12H22O11'],['Glycerol','C3H8O3'],['Urea','CH4N2O'],['Guanidine HCl','CH5N3·HCl'],['Imidazole','C3H4N2'],['DTT','C4H10O2S2'],['β-Mercaptoethanol','C2H6OS'],['SDS','C12H25NaO4S'],['PMSF','C7H7FO2S'],['IPTG','C9H18O5S'],['Ampicillin sodium','C16H18N3NaO4S'],['Kanamycin sulfate','C18H36N4O11·H2SO4'],['Cycloheximide','C15H23NO4'],['Anisomycin','C14H19NO4'],['Rapamycin','C51H79NO13'],['3-Amino-1,2,4-triazole','C2H4N4'],['MMS','C2H6O3S'],['4-NQO','C9H6N2O3']];
+function parseFormula(str){const s=str.replace(/\s+/g,'').replace(/[·•*]/g,'.').replace(/[₀-₉]/g,c=>'₀₁₂₃₄₅₆₇₈₉'.indexOf(c));if(!s)return null;const tot={};
+  for(const part of s.split('.').filter(Boolean)){const m=/^(\d+)(.*)$/.exec(part),mult=m?parseInt(m[1],10):1,body=m?m[2]:part;let i=0;
+    const num=()=>{const q=/^\d+(\.\d+)?/.exec(body.slice(i));if(q){i+=q[0].length;return parseFloat(q[0]);}return 1;};
+    const seq=()=>{const o={};while(i<body.length){const ch=body[i];
+      if(ch==='('||ch==='['){i++;const inner=seq();if(body[i]!==')'&&body[i]!==']')throw new Error('Unclosed bracket');i++;const n=num();for(const k in inner)o[k]=(o[k]||0)+inner[k]*n;}
+      else if(ch===')'||ch===']')return o;
+      else if(/[A-Z]/.test(ch)){let el=ch;i++;if(i<body.length&&/[a-z]/.test(body[i])){el+=body[i];i++;}if(!(el in AW))throw new Error(`Unknown element “${el}”`);const n=num();o[el]=(o[el]||0)+n;}
+      else throw new Error(`Unexpected “${ch}”`);}return o;};
+    const r=seq();if(i<body.length)throw new Error('Unexpected “)”');for(const k in r)tot[k]=(tot[k]||0)+r[k]*mult;}
+  return tot;}
+const subs=s=>s.replace(/(\d+)/g,(m,d,off,str)=>off>0&&/[A-Za-z)\]]/.test(str[off-1])?d.replace(/\d/g,x=>'₀₁₂₃₄₅₆₇₈₉'[x]):d).replace(/\*|\./g,'·');
+const MV=[['g/L',1],['mg/L',1e-3],['µg/L',1e-6],['ng/L',1e-9],['g/mL',1e3],['mg/mL',1],['µg/mL',1e-3],['ng/mL',1e-6],['pg/mL',1e-9],['µg/µL',1],['ng/µL',1e-3],['g/dL',10],['mg/dL',1e-2],['% w/v',10],['ppm',1e-3],['ppb',1e-6]];
+const MOL=[['M',1],['mM',1e-3],['µM',1e-6],['nM',1e-9],['pM',1e-12],['fM',1e-15]];
+const UN={};MV.forEach(([u,f])=>UN['mv:'+u]={g:'mv',f,u});MOL.forEach(([u,f])=>UN['mol:'+u]={g:'mol',f,u});UN['fold:X']={g:'fold',f:1,u:'X'};
+const VOLF={L:1,mL:1e-3,'µL':1e-6};
+const unitOpts=fold=>`<optgroup label="Mass per volume">${MV.map(([u])=>`<option value="mv:${u}">${u}</option>`).join('')}</optgroup><optgroup label="Molar">${MOL.map(([u])=>`<option value="mol:${u}">${u}</option>`).join('')}</optgroup>${fold?'<optgroup label="Fold"><option value="fold:X">X (fold stock)</option></optgroup>':''}`;
+['#c-unit','#m-unit'].forEach(s=>$(s).innerHTML=unitOpts(false));['#d-u1','#d-u2'].forEach(s=>$(s).innerHTML=unitOpts(true));
+$('#preset').innerHTML='<option value="">Custom</option>'+PRE.map(([n,f],i)=>`<option value="${i}">${esc(n===f||n===subs(f)?n:n+' · '+subs(f))}</option>`).join('');
+function conv(v,from,to,mw){const A=UN[from],B=UN[to];if(!A||!B)return NaN;let b=v*A.f;if(A.g===B.g)return b/B.f;if(A.g==='fold'||B.g==='fold'||!(mw>0))return NaN;b=A.g==='mol'?b*mw:b/mw;return b/B.f;}
+function num(s){s=String(s).trim().replace(/,/g,'');if(!s)return NaN;const n=Number(s);if(isFinite(n))return n;try{const P=parseFull(s);if(P.rels.length||P.parts[0].length!==1)return NaN;const v=compile(P.parts[0][0],{bound:new Set(),env:{},ang:1,snap:false,gamma:true,dummy:DG,uf:{}})({});return isFinite(v)?v:NaN;}catch(e){return NaN;}}
+const NF=new Intl.NumberFormat('en-US',{maximumSignificantDigits:6});
+const flat=v=>isFinite(v)?minus(NF.format(v)):'—';
+const p10=v=>{if(!isFinite(v))return'';if(v===0)return'0';const p=sciParts(v,6);return `${minus(p.m)} × 10${sup(p.e)}`;};
+const mwv=()=>num($('#mw').value);
+const ulab=k=>UN[k]?UN[k].u:'';
+function rowsHTML(list,pre,v,u,mw){return list.map(([un])=>{const key=pre+un,r=conv(v,u,key,mw);return `<button type="button" class="row${key===u?' src':''}" data-copy="${isFinite(r)?r:''}"><span class="u">${esc(un)}</span><span class="v">${flat(r)}</span><span class="p">${p10(r)}</span></button>`;}).join('');}
+function updConc(){const v=num($('#c-val').value),u=$('#c-unit').value,mw=mwv(),g=UN[u].g;
+  const needMW=!(mw>0),msg='<p class="miss">Enter a molecular weight above to convert between mass and molar units.</p>';
+  $('#res-mv').innerHTML=g==='mol'&&needMW?msg:isFinite(v)?rowsHTML(MV,'mv:',v,u,mw):'<p class="miss">Enter a value.</p>';
+  $('#res-mol').innerHTML=g==='mv'&&needMW?msg:isFinite(v)?rowsHTML(MOL,'mol:',v,u,mw):'<p class="miss">Enter a value.</p>';}
+function bestMass(g){const a=Math.abs(g);const [u,f]=a>=1?['g',1]:a>=1e-3?['mg',1e-3]:a>=1e-6?['µg',1e-6]:['ng',1e-9];return flat(g/f)+' '+u;}
+function bestVol(L){const a=Math.abs(L);const [u,f]=a>=1?['L',1]:a>=1e-3?['mL',1e-3]:a>=1e-6?['µL',1e-6]:['nL',1e-9];return flat(L/f)+' '+u;}
+function updMake(){const c=num($('#m-val').value),u=$('#m-unit').value,vu=$('#m-vu').value,VL=num($('#m-vol').value)*VOLF[vu],mw=mwv(),out=$('#m-out'),sum=$('#m-sum');
+  if(!isFinite(c)||!isFinite(VL)){out.innerHTML='<small>Enter a concentration and a volume.</small>';sum.textContent='';return;}
+  const molar=UN[u].g==='mol';if(molar&&!(mw>0)){out.innerHTML='<small class="warn">Molar targets need a molecular weight (Compound card).</small>';sum.textContent='';return;}
+  const gL=conv(c,u,'mv:g/L',mw),g=gL*VL;out.innerHTML=`Weigh ${bestMass(g)}<small>${flat(g)} g in ${flat(VL/VOLF[vu])} ${vu} final volume</small>`;
+  sum.textContent=molar?`${flat(conv(c,u,'mol:M',mw))} M × ${flat(VL)} L × ${flat(mw)} g/mol = ${flat(g)} g`:`${flat(gL)} g/L × ${flat(VL)} L = ${flat(g)} g`;}
+function updDil(){const c1=num($('#d-c1').value),u1=$('#d-u1').value,c2=num($('#d-c2').value),u2=$('#d-u2').value,vu=$('#d-vu').value,V2=num($('#d-v2').value)*VOLF[vu],mw=mwv(),out=$('#d-out'),sum=$('#d-sum');
+  if(!isFinite(c1)||!isFinite(c2)||!isFinite(V2)){out.innerHTML='<small>Fill in all three values.</small>';sum.textContent='';return;}
+  const c2in1=conv(c2,u2,u1,mw);
+  if(!isFinite(c2in1)){out.innerHTML=`<small class="warn">${UN[u1].g==='fold'||UN[u2].g==='fold'?'Fold (X) only converts to fold.':'Mixing mass and molar units needs a molecular weight.'}</small>`;sum.textContent='';return;}
+  if(c1<=0){out.innerHTML='<small class="warn">Stock concentration must be above zero.</small>';sum.textContent='';return;}
+  if(c2in1>c1){out.innerHTML='<small class="warn">The final concentration is higher than the stock.</small>';sum.textContent='';return;}
+  const V1=c2in1*V2/c1;out.innerHTML=`Add ${bestVol(V1)} stock<small>plus ${bestVol(V2-V1)} diluent, ${bestVol(V2)} total (${flat(c1/c2in1)}-fold dilution)</small>`;
+  sum.textContent=`V₁ = C₂V₂ ÷ C₁ = (${flat(c2in1)} ${ulab(u1)} × ${bestVol(V2)}) ÷ ${flat(c1)} ${ulab(u1)} = ${bestVol(V1)}`;}
+const OU={Mass:[['kg',1e3],['g',1],['mg',1e-3],['µg',1e-6],['ng',1e-9],['pg',1e-12]],Volume:[['L',1],['mL',1e-3],['µL',1e-6],['nL',1e-9]],Amount:[['mol',1],['mmol',1e-3],['µmol',1e-6],['nmol',1e-9],['pmol',1e-12],['fmol',1e-15],['molecules',1/6.02214076e23]],Temperature:[['°C'],['°F'],['K']]};
+let ocat='Amount';
+const toK={'°C':v=>v+273.15,'°F':v=>(v-32)*5/9+273.15,K:v=>v},fromK={'°C':v=>v-273.15,'°F':v=>(v-273.15)*9/5+32,K:v=>v};
+function setCat(c,keepUnit){ocat=c;$$('#o-cat button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.c===c)));$('#o-unit').innerHTML=OU[c].map(([u])=>`<option>${u}</option>`).join('');if(keepUnit&&OU[c].some(([u])=>u===keepUnit))$('#o-unit').value=keepUnit;updOther();}
+$('#o-cat').innerHTML=Object.keys(OU).map(c=>`<button type="button" data-c="${c}" aria-pressed="false">${c}</button>`).join('');
+$('#o-cat').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setCat(b.dataset.c);saveConv();}});
+function updOther(){const v=num($('#o-val').value),u=$('#o-unit').value,L=OU[ocat];
+  if(!isFinite(v)){$('#o-res').innerHTML='<p class="miss">Enter a value.</p>';return;}
+  $('#o-res').innerHTML=L.map(([un,f])=>{let r;if(ocat==='Temperature')r=fromK[un](toK[u](v));else r=v*L.find(x=>x[0]===u)[1]/f;
+    return `<button type="button" class="row${un===u?' src':''}" data-copy="${isFinite(r)?r:''}"><span class="u">${un}</span><span class="v">${flat(r)}</span><span class="p">${ocat==='Temperature'?'':p10(r)}</span></button>`;}).join('');}
+function updMW(fromFormula){const note=$('#mwnote'),f=$('#formula').value;
+  if(fromFormula){if(!f.trim()){note.textContent='Type a formula, pick a reagent, or enter the MW directly.';}else{try{const c=parseFormula(f);let mw=0;for(const k in c)mw+=AW[k]*c[k];$('#mw').value=String(Number(mw.toFixed(3)));note.textContent=`${subs(f)} = ${flat(mw)} g/mol, from standard atomic weights.`;}catch(e){note.innerHTML=`<span class="warn">${esc(e.message)}</span>`;}}}
+  updConc();updMake();updDil();}
+$('#preset').addEventListener('change',()=>{const i=$('#preset').value;if(i!==''){$('#formula').value=PRE[+i][1];updMW(true);}saveConv();});
+$('#formula').addEventListener('input',()=>{$('#preset').value='';updMW(true);saveConv();});
+$('#mw').addEventListener('input',()=>{$('#preset').value='';$('#mwnote').textContent=mwv()>0?'Using the MW you entered.':'Enter a molecular weight in g/mol.';updMW(false);saveConv();});
+['#c-val','#c-unit'].forEach(s=>$(s).addEventListener('input',()=>{updConc();saveConv();}));
+['#m-val','#m-unit','#m-vol','#m-vu'].forEach(s=>$(s).addEventListener('input',()=>{updMake();saveConv();}));
+['#d-c1','#d-u1','#d-c2','#d-u2','#d-v2','#d-vu'].forEach(s=>$(s).addEventListener('input',()=>{updDil();saveConv();}));
+['#o-val','#o-unit'].forEach(s=>$(s).addEventListener('input',()=>{updOther();saveConv();}));
+let tT=0;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tT);tT=setTimeout(()=>t.classList.remove('on'),1400);}
+$('#v-convert').addEventListener('click',e=>{const b=e.target.closest('.row');if(!b||!b.dataset.copy)return;const v=Number(b.dataset.copy),s=NF.format(v).replace(/,/g,'');
+  const done=()=>toast('Copied '+s);try{navigator.clipboard.writeText(s).then(done,()=>toast(s));}catch(_){toast(s);}});
+const CONV_IDS=['preset','formula','mw','c-val','c-unit','m-val','m-unit','m-vol','m-vu','d-c1','d-u1','d-c2','d-u2','d-v2','d-vu','o-val','o-unit'];
+function convState(){const o={cat:ocat};CONV_IDS.forEach(id=>o[id]=$('#'+id).value);return o;}
+function saveConv(){save();}
+
+/* ---------------- hours ---------------- */
+const DAYN=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const HS={tgt:'37.5',n:'5',start:'09:00',brk:'0',days:DAYN.map((_,k)=>({h:k===0?'7.2':k===1?'9.9':'',off:false,st:''})),ts:'09:00',td:'6.8',ta:'09:00',tb:'17:00'};
+function parseHours(s){s=String(s==null?'':s).trim().toLowerCase().replace(/,/g,'.');if(!s)return null;let m;
+  if((m=/^(\d+):(\d{1,2})$/.exec(s)))return +m[1]+ +m[2]/60;
+  if((m=/^(?:(\d+(?:\.\d+)?)\s*h(?:rs?|ours?)?)?\s*(?:(\d+(?:\.\d+)?)\s*m(?:in(?:ute)?s?)?)?$/.exec(s))&&(m[1]||m[2]))return(+(m[1]||0))+(+(m[2]||0))/60;
+  const v=Number(s);return isFinite(v)&&v>=0?v:NaN;}
+const fnum=x=>minus(strip((Math.round(x*100)/100).toFixed(2)));
+const fH=h=>fnum(h)+' h';
+function fHM(h){const m=Math.round(Math.abs(h)*60),hh=Math.floor(m/60),mm=m%60;return(h<0?'−':'')+(hh&&mm?`${hh} h ${mm} min`:hh?`${hh} h`:`${mm} min`);}
+const toMin=t=>{const m=/^(\d{1,2}):(\d{2})/.exec(t||'');return m?+m[1]*60+ +m[2]:NaN;};
+function clock(min){if(!isFinite(min))return'—';min=Math.round(min);const d=Math.floor(min/1440),m=((min%1440)+1440)%1440,h=Math.floor(m/60),mm=m%60;
+  return `${(h%12)||12}:${String(mm).padStart(2,'0')} ${h<12?'AM':'PM'}`+(d>0?' next day':d<0?' day before':'');}
+const listNames=a=>a.length<=1?a.join(''):a.slice(0,-1).join(', ')+' and '+a[a.length-1];
+const TODAY=(new Date().getDay()+6)%7;
+$('#h-days').innerHTML=DAYN.map((n,k)=>`<div class="dy" data-k="${k}"><div class="dn">${n}${k===TODAY?'<small>Today</small>':''}</div><input class="inp hi" id="h-d${k}" inputmode="decimal" autocomplete="off" placeholder="hours" aria-label="${n} hours"><input class="inp si" id="h-s${k}" type="time" aria-label="${n} start time"><div class="pl" id="h-p${k}"></div><button class="ob" type="button" data-off="${k}" aria-pressed="false" aria-label="${n} off">Off</button></div>`).join('');
+function hcalc(){
+  const tgt=parseHours(HS.tgt),n=Math.min(7,Math.max(1,parseInt(HS.n,10)||5)),brk=Math.max(0,Number(HS.brk)||0),st0=HS.start||'09:00',s0=toMin(st0);
+  $$('#h-days .dy').forEach((el,k)=>{el.hidden=k>=n;});
+  if(!(tgt>0)){$('#h-left').textContent='—';$('#h-per').textContent='Enter your weekly hours to plan the week.';['h-tbar','h-tleg','h-bars','h-work','h-plans'].forEach(id=>$('#'+id).innerHTML='');return;}
+  const std=tgt/n;
+  const days=DAYN.slice(0,n).map((name,k)=>{const r=HS.days[k],h=parseHours(r.h),ok=h!==null&&isFinite(h);return{k,name,h:ok?h:null,bad:h!==null&&!ok,off:!!r.off,start:r.st||st0};});
+  const logged=days.filter(d=>d.h!==null),open=days.filter(d=>d.h===null&&!d.off&&!d.bad);
+  const L=logged.reduce((a,d)=>a+d.h,0),R=tgt-L,k=open.length,per=k?Math.max(0,R)/k:0;
+  const end=(d,h)=>toMin(d.start)+h*60+(h>0?brk:0);
+  days.forEach(d=>{$(`#h-days .dy[data-k="${d.k}"]`).classList.toggle('is-off',d.off&&d.h===null);$('#h-d'+d.k).classList.toggle('bad',d.bad);
+    const si=$('#h-s'+d.k);if(document.activeElement!==si)si.value=d.start;
+    const p=$('#h-p'+d.k);
+    if(d.bad)p.innerHTML='<span class="warn">Check this number</span>';
+    else if(d.h!==null)p.innerHTML=`<b>${fH(d.h)}</b> logged`;
+    else if(d.off)p.textContent='Off';
+    else p.innerHTML=`<b>${fH(per)}</b> ${clock(toMin(d.start))} – ${clock(end(d,per))}`;});
+  /* headline */
+  if(R<=0){$('#h-left').innerHTML=`Done<small>${fH(L)} of ${fH(tgt)}</small>`;
+    $('#h-per').innerHTML=R<0?`You're <b>${fH(-R)}</b> over your weekly target.`:'You hit your weekly target exactly.';}
+  else{$('#h-left').innerHTML=`${fH(R)}<small>left of ${fH(tgt)}</small>`;
+    $('#h-per').innerHTML=k?`<b>${fH(per)}</b> a day on ${listNames(open.map(d=>d.name))}. Starting at ${clock(s0)}, you leave at <b>${clock(s0+per*60+(per>0?brk:0))}</b>.`:'No open days left this week. See the options below.';}
+  const scale=Math.max(tgt,L);
+  $('#h-tbar').innerHTML=`<i class="lgd" style="width:${(L/scale*100).toFixed(2)}%"></i><i class="pnd" style="width:${(Math.max(0,R)/scale*100).toFixed(2)}%"></i>`;
+  $('#h-tleg').innerHTML=`<span>${fH(L)} logged</span><span>${fH(tgt)} target</span>`;
+  const mx=Math.max(std*1.35,...days.map(d=>d.h!==null?d.h:(d.off?0:per)),1);
+  $('#h-bars').innerHTML=days.map(d=>{const v=d.h!==null?d.h:d.off?null:per;const cls=d.h!==null?'lgd':'pnd';
+    return `<div class="br"><span class="lb">${d.name.slice(0,3)}</span><span class="tr">${v===null?'<span class="of">Off</span>':`<i class="${cls}" style="width:${Math.min(100,v/mx*100).toFixed(2)}%"></i>`}<span class="sd" style="left:${(std/mx*100).toFixed(2)}%"></span></span><span class="vl">${v===null?'':fH(v)}</span></div>`;}).join('');
+  $('#h-stdkey').textContent=`Standard day (${fH(std)})`;
+  /* worked sum, laid out like the example */
+  const W=[];
+  if(logged.length)W.push(logged.map(d=>`${d.name} ${fH(d.h)}`).join(', '));
+  W.push(`${fnum(tgt)}${logged.map(d=>' − '+fnum(d.h)).join('')} = ${fH(R)}${R>=0?' left':''}`);
+  if(k&&R>0){W.push(`${fnum(R)} ÷ ${k} (${open.map(d=>d.name.slice(0,3)).join(', ')}) = ${fH(per)} each`);W.push(`${fH(per)} = ${fHM(per)}`);
+    W.push(`${clock(s0)} + ${fHM(per)}${brk?` + ${brk} min break`:''} = ${clock(s0+per*60+brk)}`);}
+  $('#h-work').innerHTML=W.map(l=>`<div>${esc(l)}</div>`).join('');
+  /* options */
+  const P=[],row=(d,h)=>({d,h});
+  if(R<=0)P.push({t:'You are done for the week',p:`${fH(L)} logged against ${fH(tgt)}.`+(k?` ${listNames(open.map(d=>d.name))} need no more hours.`:''),r:[]});
+  else if(!k)P.push({t:'No open days left',p:`You still need ${fH(R)}. Clear an Off day, or raise Workdays to spread it out.`,r:[]});
+  else{
+    const diff=per-std;
+    P.push({t:Math.abs(diff)<0.005?'Even split, right on pace':'Even split',p:`${fH(per)} on each remaining day.`,r:open.map(d=>row(d,per))});
+    if(diff<=-0.005){
+      if(k>1){let left=R;const r=open.map(d=>{const h=Math.min(std,left);left-=h;return row(d,h);});P.push({t:`Usual days, short ${open[k-1].name}`,p:`Work your normal ${fH(std)} days until the hours run out.`,r});}
+      P.push({t:'Leave a little early',p:`You're ${fH(-diff*k)} ahead of a ${fH(std)} pace. Leaving ${fHM(-diff)} early each day (at ${clock(s0+per*60+brk)} instead of ${clock(s0+std*60+brk)}) lands you on ${fH(tgt)}.`,r:[]});
+    }else if(diff>=0.005){
+      P.push({t:'Start earlier, leave at your usual time',p:`You're ${fH(diff*k)} behind a ${fH(std)} pace. Start ${fHM(diff)} earlier each day, at ${clock(s0-diff*60)} instead of ${clock(s0)}, and you still leave at ${clock(s0+std*60+brk)}.`,r:[]});
+      if(k>1){const first=(R-std)/(k-1);P.push({t:`Catch up first, usual ${open[k-1].name}`,p:`Put the extra time on the earlier days so ${open[k-1].name} is a normal ${fH(std)} day.`,r:open.map((d,i)=>row(d,i<k-1?first:std))});}
+      if(per>10)P.push({t:'These are long days',p:`${fH(per)} a day is a lot. Adding a workday, or checking for a missed clock-in, would ease it.`,r:[]});
+    }
+  }
+  $('#h-plans').innerHTML=P.map(o=>`<div class="plan"><h3>${esc(o.t)}</h3><p>${esc(o.p)}</p>${o.r.length?`<ul>${o.r.map(({d,h})=>`<li><b>${d.name}</b><span>${fH(h)}${h>0?` · ${clock(toMin(d.start))} – ${clock(end(d,h))}`:' · off'}</span></li>`).join('')}</ul>`:''}</div>`).join('');
+}
+function tcalc(){const s=toMin(HS.ts),d=parseHours(HS.td);
+  $('#t-o1').innerHTML=isFinite(s)&&d!==null&&isFinite(d)?`<b>${clock(s+d*60)}</b><span>${fHM(d)} (${fH(d)}) after ${clock(s)}</span>`:'<span>Enter a start time and hours, like 6.8 or 6:48.</span>';
+  const a=toMin(HS.ta),b=toMin(HS.tb);
+  if(isFinite(a)&&isFinite(b)){let m=b-a;if(m<0)m+=1440;$('#t-o2').innerHTML=`<b>${fH(m/60)}</b><span>${fHM(m/60)} from ${clock(a)} to ${clock(b)}</span>`;}else $('#t-o2').innerHTML='<span>Enter two times.</span>';}
+const HIN=[['h-tgt','tgt'],['h-n','n'],['h-start','start'],['h-brk','brk'],['t-s','ts'],['t-d','td'],['t-a','ta'],['t-b','tb']];
+function hfill(){HIN.forEach(([id,k])=>{$('#'+id).value=HS[k];});for(let k=0;k<7;k++){$('#h-d'+k).value=HS.days[k].h;$(`[data-off="${k}"]`).setAttribute('aria-pressed',String(!!HS.days[k].off));}}
+HIN.forEach(([id,k])=>$('#'+id).addEventListener('input',()=>{HS[k]=$('#'+id).value;hcalc();tcalc();save();}));
+$('#h-days').addEventListener('input',e=>{const m=/^h-([ds])(\d)$/.exec(e.target.id||'');if(!m)return;const r=HS.days[+m[2]];if(m[1]==='d')r.h=e.target.value;else r.st=e.target.value===HS.start?'':e.target.value;hcalc();save();});
+$('#h-days').addEventListener('click',e=>{const b=e.target.closest('[data-off]');if(!b)return;const r=HS.days[+b.dataset.off];r.off=!r.off;b.setAttribute('aria-pressed',String(r.off));hcalc();save();});
+$('#h-clear').addEventListener('click',()=>{HS.days.forEach(r=>{r.h='';r.off=false;r.st='';});hfill();hcalc();save();});
+
+/* ---------------- state, routing, boot ---------------- */
+const KEY='labcalc-v1';
+function snapshot(){return{calc:{vars:C.vars,ans:C.ans,pre:C.pre,ang:C.ang,norm:C.norm,math:C.math,hist:C.hist.slice(-25)},
+  graph:{lines:G.lines.map(L=>({text:L.text,color:L.color,hid:L.hid,sl:L.sl})),v:G.v,deg:G.deg,min:G.min,ci:G.ci},conv:convState(),hours:HS};}
+let svT=0,booted=false;
+function save(){if(!booted)return;clearTimeout(svT);svT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(snapshot()));}catch(e){}},250);}
+const VIEWS=['calc','graph','convert','hours','reference'];
+function route(){let h=location.hash.slice(1);if(!VIEWS.includes(h))h='calc';VIEWS.forEach(v=>$('#v-'+v).classList.toggle('on',v===h));
+  $$('.tabs a').forEach(a=>{if(a.getAttribute('href')==='#'+h)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');});
+  if(h==='graph')requestAnimationFrame(resize);}
+addEventListener('hashchange',route);
+function start(data){
+  let st=data&&(data.calc||data.graph)?data:null;
+  if(!st){try{st=JSON.parse(localStorage.getItem(KEY)||'null');}catch(e){st=null;}}
+  const c=st&&st.calc;
+  if(c){Object.assign(C.vars,c.vars||{});C.ans=+c.ans||0;C.pre=+c.pre||0;C.ang=c.ang||'D';C.norm=c.norm||1;C.math=c.math===0?0:1;C.hist=Array.isArray(c.hist)?c.hist.filter(h=>h&&Array.isArray(h.t)):[];}
+  if(C.hist.length){const h=C.hist[C.hist.length-1];loadRow(h.t);setResult(h.v,srcOf(h.t));}
+  else{const f=(a,b)=>({tp:'frac',s:[[tk(a,a)],[tk(b,b)]]});C.mb={t:[f('1','3'),TK.add,f('1','4')],path:[],i:3};equals();}
+  const hs=st&&st.hours;if(hs&&Array.isArray(hs.days)&&hs.days.length===7){Object.assign(HS,hs);HS.days=hs.days.map(r=>({h:String(r.h||''),off:!!r.off,st:String(r.st||'')}));}
+  hfill();hcalc();tcalc();
+  const g=st&&st.graph;
+  if(g&&Array.isArray(g.lines)&&g.lines.length){G.deg=!!g.deg;G.ci=g.ci||0;if(g.v&&isFinite(g.v.s)&&g.v.s>0)G.v=g.v;
+    for(const l of g.lines){const L={id:G.nid++,text:String(l.text||''),color:l.color||PAL[G.ci++%PAL.length],hid:!!l.hid,sl:l.sl||null};G.lines.push(L);mountLine(L,G.lines.length-1);}
+    if(g.min)toggleMin();}
+  else{for(const t of['y = a sin(x)','a = 2','x² + y² = 16','']){const L={id:G.nid++,text:t,color:PAL[G.ci++%PAL.length],hid:false,sl:null};G.lines.push(L);mountLine(L,G.lines.length-1);}}
+  $('#gang').textContent=G.deg?'Deg':'Rad';
+  rebuild();
+  const cs=st&&st.conv;
+  const defs={preset:'0',formula:'NaCl',mw:'',
+    'c-val':'50','c-unit':'mv:mg/mL','m-val':'150','m-unit':'mol:mM','m-vol':'500','m-vu':'mL','d-c1':'10','d-u1':'fold:X','d-c2':'1','d-u2':'fold:X','d-v2':'50','d-vu':'mL','o-val':'1','o-unit':'nmol'};
+  const src=Object.assign({},defs,cs||{});
+  setCat(src.cat&&OU[src.cat]?src.cat:'Amount');
+  CONV_IDS.forEach(id=>{if(src[id]!==undefined&&src[id]!==null)$('#'+id).value=src[id];});
+  if(!$('#mw').value&&$('#formula').value)updMW(true);else{const f=$('#formula').value;if(f.trim()){try{const cc=parseFormula(f);let mw=0;for(const k in cc)mw+=AW[k]*cc[k];$('#mwnote').textContent=Math.abs(mw-mwv())<1e-3?`${subs(f)} = ${flat(mw)} g/mol, from standard atomic weights.`:'Using the MW you entered.';}catch(e){$('#mwnote').textContent='Using the MW you entered.';}}updMW(false);}
+  updOther();
+  booted=true;draw();route();
+  try{window.claude&&window.claude.hot&&window.claude.hot.snapshot&&window.claude.hot.snapshot(()=>snapshot());}catch(e){}
+}
+window.claude&&window.claude.hot&&window.claude.hot.ready?window.claude.hot.ready(start):start((window.claude&&window.claude.hot&&window.claude.hot.data)||{});
+}
+</script>
+</body>
+</html>
