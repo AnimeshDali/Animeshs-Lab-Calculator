@@ -1,7 +1,5 @@
 # Animesh's Lab Calculator
 
-Five bench tools in one web page: a **scientific calculator** with a two-line math display, a **grapher**, a
-**lab concentration converter**, a **weekly work-hours planner** and a **molar-to-picomolar reference**.
 There is nothing to install and no account.
 
 **Use it in your browser:**
