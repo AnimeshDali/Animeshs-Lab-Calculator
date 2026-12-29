@@ -28,7 +28,10 @@
    The chrome - header, tabs, cards, buttons, fields - follows the palette and
    type of the Ribosome and RNA plotting tools, so the two read as one set. The
    calculator device keeps its own colours: it is meant to look like a device. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#131417);--ink:light-dark(#1a1d23,#eceef1);--mute:light-dark(#6b7280,#9ca3ab);--line:light-dark(#e2e4e9,#2b2e34);--panel:light-dark(#f7f8fa,#1b1d21);--field:light-dark(#ffffff,#0f1013);--acc:light-dark(#2563eb,#7fb0f0);--accw:light-dark(#eff6ff,#1c2740);--bad:light-dark(#dc2626,#ff8a80);--amb:#f0a73a;--red:#e5574e;--lcd:#c7d1b5;--lcdink:#1c2417;--gbg:light-dark(#ffffff,#15171a);--gmi:light-dark(#f0f1f3,#1f2226);--gma:light-dark(#d6dade,#343840);--gax:light-dark(#2e3338,#c8ccd2);--glb:light-dark(#4a5057,#aab0b8);--gpoi:light-dark(#7c828a,#9aa0a8)}
+:root{color-scheme:light dark;/* One spacing scale, every step a multiple of four, and two radii: a
+   control sits inside a card, so the inner radius is the smaller one.
+   The calculator device keeps its own values; it is drawn, not laid out. */
+--s1:4px;--s2:8px;--s3:12px;--s4:16px;--s5:24px;--s6:32px;--r1:6px;--r2:10px;--bg:light-dark(#ffffff,#131417);--ink:light-dark(#1a1d23,#eceef1);--mute:light-dark(#6b7280,#9ca3ab);--line:light-dark(#e2e4e9,#2b2e34);--panel:light-dark(#f7f8fa,#1b1d21);--field:light-dark(#ffffff,#0f1013);--acc:light-dark(#2563eb,#7fb0f0);--accw:light-dark(#eff6ff,#1c2740);--bad:light-dark(#dc2626,#ff8a80);--lcd:#c7d1b5;--lcdink:#1c2417;--gbg:light-dark(#ffffff,#15171a);--gmi:light-dark(#f0f1f3,#1f2226);--gma:light-dark(#d6dade,#343840);--gax:light-dark(#2e3338,#c8ccd2);--glb:light-dark(#4a5057,#aab0b8);--gpoi:light-dark(#7c828a,#9aa0a8)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
