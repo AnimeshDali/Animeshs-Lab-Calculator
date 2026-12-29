@@ -122,3 +122,8 @@ polysome profiles, volcano plots and bar plots, in the same style.
 ## License
 
 MIT; see [LICENSE](LICENSE).
+
+The page loads IBM Plex Sans, IBM Plex Sans Condensed and IBM Plex Mono
+from Google Fonts. Those are IBM's, under the
+[SIL Open Font License 1.1](https://github.com/IBM/plex/blob/master/LICENSE.txt),
+and nothing else is brought in from anywhere.
