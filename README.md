@@ -1,6 +1,12 @@
 # Animesh's Lab Calculator
 
-There is nothing to install and no account.
+## About
+
+A calculator for the lab bench, in one web page. It has a scientific calculator with stacked fractions, a
+grapher, a concentration converter, dilutions, culture growth and a work-hours planner. There is nothing to
+install and no account.
+
+**Built by Animesh Dali**
 
 **Use it in your browser:**
 https://animeshdali.github.io/Animeshs-Lab-Calculator/
